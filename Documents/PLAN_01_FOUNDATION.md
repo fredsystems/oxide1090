@@ -11,8 +11,9 @@ No readsb functionality is ported in this task.
 
 ## Status
 
-`In progress`. Branch: `task-01/foundation`. All subtasks are complete; the task moves to
-`Pending merge` once the GitHub repository exists and the PR is open.
+`Complete` (2026-10-31). Branch `task-01/foundation`, merged into local `main` at the
+maintainer's direction before the GitHub repository existed; the CI workflows have not yet
+run on GitHub.
 
 ## Execution Model
 

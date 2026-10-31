@@ -124,7 +124,7 @@ a maintainer decision recorded here first.
 
 | #   | Task                                 | Plan Document                      | Status  | Dependencies |
 | --- | ------------------------------------ | ---------------------------------- | ------- | ------------ |
-| 01  | Foundation                           | `PLAN_01_FOUNDATION.md`            | In progress | none     |
+| 01  | Foundation                           | `PLAN_01_FOUNDATION.md`            | Complete | none        |
 | 02  | Command-line parity                  | `PLAN_02_CLI.md`                   | Stub    | 01           |
 | 03  | Decoding core                        | `PLAN_03_DECODE.md`                | Stub    | 01           |
 | 04  | Signal path (ifile)                  | `PLAN_04_SIGNAL.md`                | Stub    | 02, 03       |
@@ -168,4 +168,4 @@ Allocated a task number only when scheduled. Listing here implies no order.
 
 | Task | Started | Completed | Notes |
 | ---- | ------- | --------- | ----- |
-| 01   | 2026-10-31 |        | All 15 subtasks committed on `task-01/foundation`; awaiting GitHub remote and PR |
+| 01   | 2026-10-31 | 2026-10-31 | 15 subtasks; merged locally into `main` (no remote yet, CI not yet run on GitHub) |

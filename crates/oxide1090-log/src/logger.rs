@@ -16,6 +16,7 @@ use crate::buffer::LineBuffer;
 use crate::category::Category;
 use crate::clock::Clock;
 use crate::level::Level;
+use crate::priority::PriorityPrefix;
 use crate::rate_limit::RateLimited;
 use crate::sink::Sink;
 
@@ -50,22 +51,34 @@ pub struct Logger<S: Sink, C: Clock> {
     sink: S,
     clock: C,
     timezone: TimeZone,
+    priority: PriorityPrefix,
     warned_fallback: AtomicBool,
 }
 
 impl<S: Sink, C: Clock> Logger<S, C> {
     /// Builds a `Logger` at `level` with no categories enabled.
     ///
-    /// If `timezone.fallback_reason()` is `Some`, this emits one `warn!`
-    /// line describing it immediately (see [`Logger::maybe_warn_fallback`]).
+    /// `priority` decides whether emitted lines carry the journald `<N>`
+    /// prefix; the global logger resolves it once at startup (see
+    /// [`crate::priority::detect_at_startup`]), and tests inject either
+    /// variant directly. If `timezone.fallback_reason()` is `Some`, this
+    /// emits one `warn!` line describing it immediately (see
+    /// [`Logger::maybe_warn_fallback`]).
     #[must_use]
-    pub fn new(sink: S, clock: C, timezone: TimeZone, level: Level) -> Self {
+    pub fn new(
+        sink: S,
+        clock: C,
+        timezone: TimeZone,
+        level: Level,
+        priority: PriorityPrefix,
+    ) -> Self {
         let logger = Self {
             level: AtomicU8::new(level.severity()),
             categories: AtomicU64::new(0),
             sink,
             clock,
             timezone,
+            priority,
             warned_fallback: AtomicBool::new(false),
         };
         logger.maybe_warn_fallback(logger.timezone.fallback_reason());
@@ -107,7 +120,7 @@ impl<S: Sink, C: Clock> Logger<S, C> {
     /// `level` is enabled.
     pub fn log(&self, level: Level, timestamp: Timestamp, args: fmt::Arguments<'_>) {
         if self.level_enabled(level) {
-            self.emit(level.journald_prefix(), timestamp, args);
+            self.emit(level, timestamp, args);
         }
     }
 
@@ -115,7 +128,7 @@ impl<S: Sink, C: Clock> Logger<S, C> {
     /// active level, if `category` is enabled.
     pub fn log_category(&self, category: Category, timestamp: Timestamp, args: fmt::Arguments<'_>) {
         if self.category_enabled(category) {
-            self.emit(Level::Debug.journald_prefix(), timestamp, args);
+            self.emit(Level::Debug, timestamp, args);
         }
     }
 
@@ -135,24 +148,24 @@ impl<S: Sink, C: Clock> Logger<S, C> {
         }
         let now = self.clock.now_unix_millis();
         if let Some(suppressed) = rate.gate(now) {
-            self.emit_with_suppressed(level.journald_prefix(), timestamp, args, suppressed);
+            self.emit_with_suppressed(level, timestamp, args, suppressed);
         }
     }
 
-    fn emit(&self, journald_prefix: &str, timestamp: Timestamp, args: fmt::Arguments<'_>) {
-        self.emit_with_suppressed(journald_prefix, timestamp, args, 0);
+    fn emit(&self, level: Level, timestamp: Timestamp, args: fmt::Arguments<'_>) {
+        self.emit_with_suppressed(level, timestamp, args, 0);
     }
 
     fn emit_with_suppressed(
         &self,
-        journald_prefix: &str,
+        level: Level,
         timestamp: Timestamp,
         args: fmt::Arguments<'_>,
         suppressed: u64,
     ) {
         let mut buf = LineBuffer::new();
         if self
-            .format_line(&mut buf, journald_prefix, timestamp, args, suppressed)
+            .format_line(&mut buf, level, timestamp, args, suppressed)
             .is_ok()
         {
             self.sink.write_line(buf.as_bytes());
@@ -162,14 +175,16 @@ impl<S: Sink, C: Clock> Logger<S, C> {
     fn format_line(
         &self,
         buf: &mut LineBuffer,
-        journald_prefix: &str,
+        level: Level,
         timestamp: Timestamp,
         args: fmt::Arguments<'_>,
         suppressed: u64,
     ) -> fmt::Result {
         use fmt::Write as _;
 
-        write!(buf, "{journald_prefix}")?;
+        if self.priority == PriorityPrefix::Journald {
+            write!(buf, "{}", level.journald_prefix())?;
+        }
         if timestamp == Timestamp::Local {
             self.write_timestamp(buf)?;
         }
@@ -222,7 +237,7 @@ impl<S: Sink, C: Clock> Logger<S, C> {
             return;
         }
         self.emit(
-            Level::Warn.journald_prefix(),
+            Level::Warn,
             Timestamp::Plain,
             format_args!("oxide1090-log: local time zone unavailable, using UTC: {reason}"),
         );
@@ -247,6 +262,7 @@ mod tests {
     use super::{Logger, Timestamp};
     use crate::category::Category;
     use crate::level::Level;
+    use crate::priority::PriorityPrefix;
     use crate::testing::{CaptureSink, FixedClock};
     use oxide1090_tz::{FallbackReason, TimeZone};
 
@@ -255,12 +271,21 @@ mod tests {
     }
 
     fn logger_at(level: Level, now_ms: i64) -> (Logger<CaptureSink, FixedClock>, CaptureSink) {
+        logger_at_with_priority(level, now_ms, PriorityPrefix::Journald)
+    }
+
+    fn logger_at_with_priority(
+        level: Level,
+        now_ms: i64,
+        priority: PriorityPrefix,
+    ) -> (Logger<CaptureSink, FixedClock>, CaptureSink) {
         let sink = CaptureSink::new();
         let logger = Logger::new(
             sink.clone(),
             FixedClock::new(now_ms),
             fixed_timezone(),
             level,
+            priority,
         );
         (logger, sink)
     }
@@ -270,6 +295,24 @@ mod tests {
         let (logger, sink) = logger_at(Level::Info, 0);
         logger.log(Level::Info, Timestamp::Plain, format_args!("hello {}", 1));
         assert_eq!(sink.lines(), vec!["<6>hello 1".to_owned()]);
+    }
+
+    #[test]
+    fn omit_priority_prints_no_prefix() {
+        let (logger, sink) = logger_at_with_priority(Level::Info, 0, PriorityPrefix::Omit);
+        logger.log(Level::Info, Timestamp::Plain, format_args!("hello {}", 1));
+        assert_eq!(sink.lines(), vec!["hello 1".to_owned()]);
+    }
+
+    #[test]
+    fn omit_priority_still_honours_the_timestamp_prefix() {
+        let (logger, sink) =
+            logger_at_with_priority(Level::Info, 1_679_792_400_123, PriorityPrefix::Omit);
+        logger.log(Level::Info, Timestamp::Local, format_args!("hello"));
+        assert_eq!(
+            sink.lines(),
+            vec!["[2023-03-26 03:00:00.123 CEST] hello".to_owned()]
+        );
     }
 
     #[test]

@@ -138,6 +138,7 @@ macro_rules! warn_rl {
 
 #[cfg(test)]
 mod tests {
+    use crate::priority::PriorityPrefix;
     use crate::testing::{CaptureSink, FixedClock};
     use crate::{Category, Level, Logger, RateLimited, Timestamp};
 
@@ -174,8 +175,13 @@ mod tests {
         // `Logger<StderrSink, SystemClock>`.
         let sink = CaptureSink::new();
         let tz = oxide1090_tz::TimeZone::from_posix_tz("UTC0").expect("valid");
-        let logger: Logger<CaptureSink, FixedClock> =
-            Logger::new(sink.clone(), FixedClock::new(0), tz, Level::Trace);
+        let logger: Logger<CaptureSink, FixedClock> = Logger::new(
+            sink.clone(),
+            FixedClock::new(0),
+            tz,
+            Level::Trace,
+            PriorityPrefix::Journald,
+        );
         logger.log(Level::Info, Timestamp::Plain, format_args!("direct"));
         assert_eq!(sink.lines(), vec!["<6>direct".to_owned()]);
     }

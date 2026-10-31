@@ -1,13 +1,16 @@
 // Copyright (C) 2026 Fred Clausen
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The unleveled, never-prefixed stdout channel for byte-exact program
-//! output.
+//! The unleveled, never-prefixed stdout and stderr channels for
+//! byte-exact program output.
 //!
-//! Covers help text, `--raw`, `--show-only`, and stats display. Separate
-//! from the diagnostic log in [`crate::logger`]: stdout is a
-//! compatibility surface, so nothing here adds a prefix, a level, or a
-//! timestamp.
+//! The stdout channel ([`write`], [`line`], [`flush`]) covers help text,
+//! `--raw`, `--show-only`, and stats display. The stderr channel
+//! ([`err_write`], [`err_line`], [`err_flush`]) covers multi-line output
+//! that belongs on stderr instead, such as usage text printed on a CLI
+//! error (mirroring readsb's usage-on-error output). Both are separate
+//! from the diagnostic log in [`crate::logger`]: this is a compatibility
+//! surface, so nothing here adds a prefix, a level, or a timestamp.
 
 use std::fmt;
 use std::io::{self, Write as _};
@@ -87,6 +90,27 @@ pub fn flush() {
     global().flush();
 }
 
+fn global_err() -> &'static OutChannel<io::Stderr> {
+    static GLOBAL: OnceLock<OutChannel<io::Stderr>> = OnceLock::new();
+    GLOBAL.get_or_init(|| OutChannel::new(stdio::stderr()))
+}
+
+/// Writes `bytes` to the program's unleveled stderr channel, as-is.
+pub fn err_write(bytes: &[u8]) {
+    global_err().write(bytes);
+}
+
+/// Writes one line built from `args` to the program's unleveled stderr
+/// channel, with a trailing `\n` appended.
+pub fn err_line(args: fmt::Arguments<'_>) {
+    global_err().line(args);
+}
+
+/// Flushes the program's unleveled stderr channel now.
+pub fn err_flush() {
+    global_err().flush();
+}
+
 #[cfg(test)]
 mod tests {
     use super::OutChannel;
@@ -163,5 +187,28 @@ mod tests {
         super::write(b"");
         super::line(format_args!("global channel smoke test"));
         super::flush();
+    }
+
+    #[test]
+    fn err_channel_writes_raw_bytes_with_no_framing() {
+        let shared = SharedBuffer::default();
+        let out = OutChannel::new(shared.clone());
+        out.write(b"raw stderr bytes, no newline");
+        out.flush();
+        assert_eq!(
+            shared
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_slice(),
+            b"raw stderr bytes, no newline"
+        );
+    }
+
+    #[test]
+    fn global_err_channel_functions_do_not_panic() {
+        super::err_write(b"");
+        super::err_line(format_args!("global stderr channel smoke test"));
+        super::err_flush();
     }
 }

@@ -11,9 +11,11 @@
 //! Five [`Level`]s (`Error` down to `Trace`), selected once at startup by
 //! [`init`] / [`init_from_env`] (the `OXIDE1090_LOG` environment
 //! variable; there is no CLI flag). Every line carries a journald `<N>`
-//! priority prefix; call the `_ts` macro variants for readsb's
-//! `log_with_timestamp` `[YYYY-MM-DD HH:MM:SS.mmm ZONE] ` prefix instead
-//! (local time, via `oxide1090-tz`).
+//! priority prefix when stderr is connected to the systemd journal (see
+//! [`PriorityPrefix`]), and no prefix at all on a terminal, file, or
+//! pipe -- as readsb prints it. Call the `_ts` macro variants for
+//! readsb's `log_with_timestamp` `[YYYY-MM-DD HH:MM:SS.mmm ZONE] ` prefix
+//! instead (local time, via `oxide1090-tz`).
 //!
 //! ```
 //! oxide1090_log::init(oxide1090_log::Level::Debug);
@@ -45,11 +47,15 @@
 //! A disabled macro call costs one relaxed atomic load; its arguments are
 //! never formatted.
 //!
-//! # Program output (stdout)
+//! # Program output (stdout and stderr)
 //!
 //! [`out::write`], [`out::line`], and [`out::flush`] write to a separate,
 //! buffered, never-prefixed stdout channel for byte-exact program output
 //! (help text, `--raw`, `--show-only`, stats display).
+//! [`out::err_write`], [`out::err_line`], and [`out::err_flush`] are the
+//! equivalent, unleveled channel for stderr, for multi-line output that
+//! belongs there instead (usage text printed on a CLI error, mirroring
+//! readsb's usage-on-error output).
 //!
 //! # Testing against this crate
 //!
@@ -65,6 +71,7 @@ mod clock;
 mod level;
 mod logger;
 mod macros;
+mod priority;
 mod rate_limit;
 mod sink;
 mod stdio;
@@ -79,6 +86,7 @@ pub use category::Category;
 pub use clock::{Clock, SystemClock};
 pub use level::Level;
 pub use logger::{Logger, Timestamp};
+pub use priority::PriorityPrefix;
 pub use rate_limit::RateLimited;
 pub use sink::{Sink, StderrSink};
 
@@ -102,6 +110,7 @@ pub fn logger() -> &'static GlobalLogger {
             SystemClock,
             oxide1090_tz::TimeZone::from_env(),
             Level::Info,
+            priority::detect_at_startup(),
         )
     })
 }

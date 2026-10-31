@@ -1,18 +1,22 @@
 // Copyright (C) 2026 Fred Clausen
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Builds and writes `--help` usage text.
+//! Builds and writes usage text.
 //!
 //! Usage text is program output (the compatibility surface documented in
 //! `oxide1090-log`'s `out` module), not a diagnostic -- so it goes out
-//! through the stdout channel, never through the leveled logger. Writing is
-//! generic over a small [`Channel`] trait so a test can assert the text
-//! reaches the stdout channel abstraction (an in-memory [`OutChannel`])
-//! without touching the real process stdout; `oxide1090-log` is the
-//! workspace's only sanctioned caller of `std::io::stdout` (enforced by
-//! `clippy::disallowed_methods`), so production routes through
-//! [`oxide1090_log::out`]'s global functions instead of building its own
-//! `OutChannel`.
+//! through the stdout or stderr channel, never through the leveled logger.
+//! `--help` / `-h` / `help` write it to stdout and exit `0`; no arguments,
+//! an unknown subcommand, or extra arguments after a recognised one write
+//! it to stderr (after one `error!` line naming the problem) and exit `2`,
+//! mirroring readsb's usage-on-error output. Writing is generic over a
+//! small [`Channel`] trait so a test can assert the text reaches the
+//! stdout/stderr channel abstraction (an in-memory [`OutChannel`]) without
+//! touching the real process stdout/stderr; `oxide1090-log` is the
+//! workspace's only sanctioned caller of `std::io::stdout` /
+//! `std::io::stderr` (enforced by `clippy::disallowed_methods`), so
+//! production routes through [`oxide1090_log::out`]'s global functions
+//! instead of building its own `OutChannel`.
 
 use std::fmt;
 
@@ -44,6 +48,20 @@ impl Channel for Stdout {
     }
 }
 
+/// The real process's unleveled stderr channel, via [`oxide1090_log::out`]'s
+/// global functions. Used for usage text printed after a CLI error.
+pub(crate) struct Stderr;
+
+impl Channel for Stderr {
+    fn line(&self, args: fmt::Arguments<'_>) {
+        out::err_line(args);
+    }
+
+    fn flush(&self) {
+        out::err_flush();
+    }
+}
+
 impl<W: std::io::Write + Send> Channel for OutChannel<W> {
     fn line(&self, args: fmt::Arguments<'_>) {
         Self::line(self, args);
@@ -54,13 +72,15 @@ impl<W: std::io::Write + Send> Channel for OutChannel<W> {
     }
 }
 
-/// Builds the usage text listing every subcommand and its aliases.
+/// Builds the usage text listing `help` and every subcommand and its
+/// aliases.
 #[must_use]
 pub(crate) fn usage_text() -> String {
     let mut lines = vec![
         "cargo xtask <subcommand>".to_owned(),
         String::new(),
         "Subcommands:".to_owned(),
+        "  help (--help, -h)".to_owned(),
     ];
     for (name, aliases) in cli::names_and_aliases() {
         let line = if aliases.is_empty() {
@@ -79,21 +99,12 @@ pub(crate) fn write_usage(channel: &impl Channel) {
     channel.flush();
 }
 
-/// Logs the usage text on the diagnostic log at [`oxide1090_log::Level::Error`],
-/// one `error!` line per line of text, for the no-arguments and
-/// unknown-subcommand usage errors.
-pub(crate) fn log_usage_error() {
-    for line in usage_text().lines() {
-        oxide1090_log::error!("{line}");
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::io;
     use std::sync::{Arc, Mutex};
 
-    use super::{OutChannel, usage_text, write_usage};
+    use super::{OutChannel, Stderr, Stdout, usage_text, write_usage};
 
     #[derive(Debug, Clone, Default)]
     struct SharedBuffer(Arc<Mutex<Vec<u8>>>);
@@ -116,6 +127,7 @@ mod tests {
     fn usage_text_lists_every_subcommand() {
         let text = usage_text();
         assert!(text.starts_with("cargo xtask <subcommand>"));
+        assert!(text.contains("  help (--help, -h)"));
         assert!(text.contains("  ci"));
         assert!(text.contains("  build (b)"));
     }
@@ -137,5 +149,15 @@ mod tests {
         // Program output on the stdout channel never carries the
         // diagnostic log's journald priority prefix.
         assert!(!written.starts_with('<'));
+    }
+
+    #[test]
+    fn real_stdout_and_stderr_channels_do_not_panic() {
+        // Exercises the production `Channel` impls against the real
+        // process stdout/stderr channels; formatted content is covered
+        // above against an in-memory `OutChannel` instead, so these
+        // tests never race each other over captured output.
+        write_usage(&Stdout);
+        write_usage(&Stderr);
     }
 }

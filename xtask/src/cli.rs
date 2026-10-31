@@ -132,7 +132,7 @@ const TABLE: &[Entry] = &[
 /// The result of parsing `cargo xtask`'s process arguments.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ParseOutcome {
-    /// `--help` or `-h`: print usage to stdout, exit 0.
+    /// `--help`, `-h`, or `help`: print usage to stdout, exit 0.
     Help,
     /// No arguments at all: print usage to stderr, exit 2.
     NoArgs,
@@ -151,7 +151,7 @@ pub(crate) fn parse(args: &[String]) -> ParseOutcome {
     let Some(first) = args.first() else {
         return ParseOutcome::NoArgs;
     };
-    if first == "--help" || first == "-h" {
+    if first == "--help" || first == "-h" || first == "help" {
         return ParseOutcome::Help;
     }
     let Some(subcommand) = resolve(first) else {
@@ -177,6 +177,27 @@ fn resolve(token: &str) -> Option<Subcommand> {
 /// module so `cli` stays the single source of truth for the subcommand list.
 pub(crate) fn names_and_aliases() -> impl Iterator<Item = (&'static str, &'static [&'static str])> {
     TABLE.iter().map(|entry| (entry.name, entry.aliases))
+}
+
+/// The single diagnostic line [`crate::main`] logs for
+/// [`ParseOutcome::NoArgs`], before the usage text.
+#[must_use]
+pub(crate) const fn no_args_message() -> &'static str {
+    "no subcommand given"
+}
+
+/// The single diagnostic line [`crate::main`] logs for
+/// [`ParseOutcome::Unknown`], before the usage text.
+#[must_use]
+pub(crate) fn unknown_subcommand_message(token: &str) -> String {
+    format!("unknown subcommand `{token}`")
+}
+
+/// The single diagnostic line [`crate::main`] logs for
+/// [`ParseOutcome::ExtraArgs`], before the usage text.
+#[must_use]
+pub(crate) fn extra_args_message(token: &str) -> String {
+    format!("unexpected argument(s) after `{token}`")
 }
 
 #[cfg(test)]
@@ -254,6 +275,7 @@ mod tests {
     fn help_flags_are_recognised() {
         assert_eq!(parse(&["--help".to_owned()]), ParseOutcome::Help);
         assert_eq!(parse(&["-h".to_owned()]), ParseOutcome::Help);
+        assert_eq!(parse(&["help".to_owned()]), ParseOutcome::Help);
     }
 
     #[test]
@@ -282,5 +304,21 @@ mod tests {
             parse(&["b".to_owned()]),
             ParseOutcome::Run(Subcommand::Build)
         );
+    }
+
+    #[test]
+    fn usage_error_messages_are_single_lines_naming_the_problem() {
+        use super::{extra_args_message, no_args_message, unknown_subcommand_message};
+
+        assert_eq!(no_args_message(), "no subcommand given");
+        assert!(!no_args_message().contains('\n'));
+
+        let unknown = unknown_subcommand_message("bogus");
+        assert_eq!(unknown, "unknown subcommand `bogus`");
+        assert!(!unknown.contains('\n'));
+
+        let extra = extra_args_message("build");
+        assert_eq!(extra, "unexpected argument(s) after `build`");
+        assert!(!extra.contains('\n'));
     }
 }

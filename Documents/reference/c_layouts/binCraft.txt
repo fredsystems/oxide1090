@@ -1,0 +1,108 @@
+# Source: readsb @ commit 6a8287d7ad275fd3663918c74e6a7c2765b06a7e, built via nix (OXIDE1090_READSB_REFERENCE).
+# Build flags: default readsb Makefile build, OPTIMIZE=-g (unstripped, debug_info), target x86_64-linux, gcc (GCC) 16.2.0.
+# Command: pahole -C binCraft "$OXIDE1090_READSB_REFERENCE"
+struct binCraft {
+	uint32_t                   hex;                  /*     0     4 */
+	int32_t                    seen;                 /*     4     4 */
+	int32_t                    lon;                  /*     8     4 */
+	int32_t                    lat;                  /*    12     4 */
+	int16_t                    baro_rate;            /*    16     2 */
+	int16_t                    geom_rate;            /*    18     2 */
+	int16_t                    baro_alt;             /*    20     2 */
+	int16_t                    geom_alt;             /*    22     2 */
+	uint16_t                   nav_altitude_mcp;     /*    24     2 */
+	uint16_t                   nav_altitude_fms;     /*    26     2 */
+	int16_t                    nav_qnh;              /*    28     2 */
+	int16_t                    nav_heading;          /*    30     2 */
+	uint16_t                   squawk;               /*    32     2 */
+	int16_t                    gs;                   /*    34     2 */
+	int16_t                    mach;                 /*    36     2 */
+	int16_t                    roll;                 /*    38     2 */
+	int16_t                    track;                /*    40     2 */
+	int16_t                    track_rate;           /*    42     2 */
+	int16_t                    mag_heading;          /*    44     2 */
+	int16_t                    true_heading;         /*    46     2 */
+	int16_t                    wind_direction;       /*    48     2 */
+	int16_t                    wind_speed;           /*    50     2 */
+	int16_t                    oat;                  /*    52     2 */
+	int16_t                    tat;                  /*    54     2 */
+	uint16_t                   tas;                  /*    56     2 */
+	uint16_t                   ias;                  /*    58     2 */
+	uint16_t                   pos_rc;               /*    60     2 */
+	uint16_t                   messages;             /*    62     2 */
+	/* --- cacheline 1 boundary (64 bytes) --- */
+	unsigned int               category:8;           /*    64: 0  4 */
+	unsigned int               pos_nic:8;            /*    64: 8  4 */
+	nav_modes_t                nav_modes:8;          /*    64:16  4 */
+	emergency_t                emergency:4;          /*    64:24  4 */
+	addrtype_t                 addrtype:4;           /*    64:28  4 */
+	airground_t                airground:4;          /*    68: 0  4 */
+	nav_altitude_source_t      nav_altitude_src:4;   /*    68: 4  4 */
+	sil_type_t                 sil_type:4;           /*    68: 8  4 */
+	unsigned int               adsb_version:4;       /*    68:12  4 */
+	unsigned int               adsr_version:4;       /*    68:16  4 */
+	unsigned int               tisb_version:4;       /*    68:20  4 */
+	unsigned int               nac_p:4;              /*    68:24  4 */
+	unsigned int               nac_v:4;              /*    68:28  4 */
+	unsigned int               sil:2;                /*    72: 0  4 */
+	unsigned int               gva:2;                /*    72: 2  4 */
+	unsigned int               sda:2;                /*    72: 4  4 */
+	unsigned int               nic_a:1;              /*    72: 6  4 */
+	unsigned int               nic_c:1;              /*    72: 7  4 */
+	unsigned int               nic_baro:1;           /*    72: 8  4 */
+	unsigned int               alert:1;              /*    72: 9  4 */
+	unsigned int               spi:1;                /*    72:10  4 */
+	unsigned int               callsign_valid:1;     /*    72:11  4 */
+	unsigned int               baro_alt_valid:1;     /*    72:12  4 */
+	unsigned int               geom_alt_valid:1;     /*    72:13  4 */
+	unsigned int               position_valid:1;     /*    72:14  4 */
+	unsigned int               gs_valid:1;           /*    72:15  4 */
+	unsigned int               ias_valid:1;          /*    72:16  4 */
+	unsigned int               tas_valid:1;          /*    72:17  4 */
+	unsigned int               mach_valid:1;         /*    72:18  4 */
+	unsigned int               track_valid:1;        /*    72:19  4 */
+	unsigned int               track_rate_valid:1;   /*    72:20  4 */
+	unsigned int               roll_valid:1;         /*    72:21  4 */
+	unsigned int               mag_heading_valid:1;  /*    72:22  4 */
+	unsigned int               true_heading_valid:1; /*    72:23  4 */
+	unsigned int               baro_rate_valid:1;    /*    72:24  4 */
+	unsigned int               geom_rate_valid:1;    /*    72:25  4 */
+	unsigned int               nic_a_valid:1;        /*    72:26  4 */
+	unsigned int               nic_c_valid:1;        /*    72:27  4 */
+	unsigned int               nic_baro_valid:1;     /*    72:28  4 */
+	unsigned int               nac_p_valid:1;        /*    72:29  4 */
+	unsigned int               nac_v_valid:1;        /*    72:30  4 */
+	unsigned int               sil_valid:1;          /*    72:31  4 */
+	unsigned int               gva_valid:1;          /*    76: 0  4 */
+	unsigned int               sda_valid:1;          /*    76: 1  4 */
+	unsigned int               squawk_valid:1;       /*    76: 2  4 */
+	unsigned int               emergency_valid:1;    /*    76: 3  4 */
+	unsigned int               spi_valid:1;          /*    76: 4  4 */
+	unsigned int               nav_qnh_valid:1;      /*    76: 5  4 */
+	unsigned int               nav_altitude_mcp_valid:1; /*    76: 6  4 */
+	unsigned int               nav_altitude_fms_valid:1; /*    76: 7  4 */
+	unsigned int               nav_altitude_src_valid:1; /*    76: 8  4 */
+	unsigned int               nav_heading_valid:1;  /*    76: 9  4 */
+	unsigned int               nav_modes_valid:1;    /*    76:10  4 */
+	unsigned int               alert_valid:1;        /*    76:11  4 */
+	unsigned int               wind_valid:1;         /*    76:12  4 */
+	unsigned int               temp_valid:1;         /*    76:13  4 */
+	unsigned int               unused_1:1;           /*    76:14  4 */
+	unsigned int               unused_2:1;           /*    76:15  4 */
+
+	/* Bitfield combined with next fields */
+
+	char                       callsign[8];          /*    78     8 */
+	uint16_t                   dbFlags;              /*    86     2 */
+	char                       typeCode[4];          /*    88     4 */
+	char                       registration[12];     /*    92    12 */
+	uint8_t                    receiverCount;        /*   104     1 */
+	uint8_t                    signal;               /*   105     1 */
+	uint8_t                    extraFlags;           /*   106     1 */
+	uint8_t                    reserved;             /*   107     1 */
+	int32_t                    seen_pos;             /*   108     4 */
+
+	/* size: 112, cachelines: 2, members: 95 */
+	/* last cacheline: 48 bytes */
+};
+

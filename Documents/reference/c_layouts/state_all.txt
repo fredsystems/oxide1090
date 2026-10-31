@@ -1,0 +1,78 @@
+# Source: readsb @ commit 6a8287d7ad275fd3663918c74e6a7c2765b06a7e, built via nix (OXIDE1090_READSB_REFERENCE).
+# Build flags: default readsb Makefile build, OPTIMIZE=-g (unstripped, debug_info), target x86_64-linux, gcc (GCC) 16.2.0.
+# Command: pahole -C state_all "$OXIDE1090_READSB_REFERENCE"
+struct state_all {
+	char                       callsign[8];          /*     0     8 */
+	uint16_t                   squawk;               /*     8     2 */
+	int16_t                    nav_altitude_mcp;     /*    10     2 */
+	int16_t                    nav_altitude_fms;     /*    12     2 */
+	int16_t                    nav_qnh;              /*    14     2 */
+	uint16_t                   nav_heading;          /*    16     2 */
+	uint16_t                   mach;                 /*    18     2 */
+	int16_t                    track_rate;           /*    20     2 */
+	uint16_t                   mag_heading;          /*    22     2 */
+	uint16_t                   true_heading;         /*    24     2 */
+
+	/* Bitfield combined with previous fields */
+
+	int                        wind_direction:10;    /*    24:16  4 */
+	int                        wind_speed:10;        /*    24:26  4 */
+	int                        oat:10;               /*    28: 4  4 */
+	int                        tat:10;               /*    28:14  4 */
+	unsigned int               category:8;           /*    28:24  4 */
+	unsigned int               pos_nic:8;            /*    32: 0  4 */
+	unsigned int               pos_rc:16;            /*    32: 8  4 */
+	emergency_t                emergency:3;          /*    32:24  4 */
+	nav_modes_t                nav_modes:7;          /*    32:27  4 */
+	airground_t                airground:2;          /*    36: 2  4 */
+	nav_altitude_source_t      nav_altitude_src:3;   /*    36: 4  4 */
+	sil_type_t                 sil_type:3;           /*    36: 7  4 */
+	unsigned int               tas:12;               /*    36:10  4 */
+	unsigned int               adsb_version:4;       /*    36:22  4 */
+	unsigned int               adsr_version:4;       /*    36:26  4 */
+	unsigned int               tisb_version:4;       /*    36:30  4 */
+	unsigned int               nic_a:1;              /*    40: 2  4 */
+	unsigned int               nic_c:1;              /*    40: 3  4 */
+	unsigned int               nic_baro:1;           /*    40: 4  4 */
+	unsigned int               nac_p:4;              /*    40: 5  4 */
+	unsigned int               nac_v:3;              /*    40: 9  4 */
+	unsigned int               sil:2;                /*    40:12  4 */
+	unsigned int               gva:2;                /*    40:14  4 */
+	unsigned int               sda:2;                /*    40:16  4 */
+	unsigned int               alert:1;              /*    40:18  4 */
+	unsigned int               spi:1;                /*    40:19  4 */
+	unsigned int               callsign_valid:1;     /*    40:20  4 */
+	unsigned int               tas_valid:1;          /*    40:21  4 */
+	unsigned int               mach_valid:1;         /*    40:22  4 */
+	unsigned int               track_valid:1;        /*    40:23  4 */
+	unsigned int               track_rate_valid:1;   /*    40:24  4 */
+	unsigned int               mag_heading_valid:1;  /*    40:25  4 */
+	unsigned int               true_heading_valid:1; /*    40:26  4 */
+	unsigned int               nic_a_valid:1;        /*    40:27  4 */
+	unsigned int               nic_c_valid:1;        /*    40:28  4 */
+	unsigned int               nic_baro_valid:1;     /*    40:29  4 */
+	unsigned int               nac_p_valid:1;        /*    40:30  4 */
+	unsigned int               nac_v_valid:1;        /*    40:31  4 */
+	unsigned int               sil_valid:1;          /*    44: 0  4 */
+	unsigned int               gva_valid:1;          /*    44: 1  4 */
+	unsigned int               sda_valid:1;          /*    44: 2  4 */
+	unsigned int               squawk_valid:1;       /*    44: 3  4 */
+	unsigned int               emergency_valid:1;    /*    44: 4  4 */
+	unsigned int               airground_valid:1;    /*    44: 5  4 */
+	unsigned int               nav_qnh_valid:1;      /*    44: 6  4 */
+	unsigned int               nav_altitude_mcp_valid:1; /*    44: 7  4 */
+	unsigned int               nav_altitude_fms_valid:1; /*    44: 8  4 */
+	unsigned int               nav_altitude_src_valid:1; /*    44: 9  4 */
+	unsigned int               nav_heading_valid:1;  /*    44:10  4 */
+	unsigned int               nav_modes_valid:1;    /*    44:11  4 */
+	unsigned int               position_valid:1;     /*    44:12  4 */
+	unsigned int               alert_valid:1;        /*    44:13  4 */
+	unsigned int               spi_valid:1;          /*    44:14  4 */
+	unsigned int               wind_valid:1;         /*    44:15  4 */
+	unsigned int               temp_valid:1;         /*    44:16  4 */
+
+	/* size: 47, cachelines: 1, members: 65 */
+	/* bit_padding: 7 bits */
+	/* last cacheline: 47 bytes */
+} __attribute__((__packed__));
+

@@ -1,0 +1,14 @@
+# Source: readsb @ commit 6a8287d7ad275fd3663918c74e6a7c2765b06a7e, built via nix (OXIDE1090_READSB_REFERENCE).
+# Build flags: default readsb Makefile build, OPTIMIZE=-g (unstripped, debug_info), target x86_64-linux, gcc (GCC) 16.2.0.
+# Command: pahole -C stateChunk "$OXIDE1090_READSB_REFERENCE"
+struct stateChunk {
+	unsigned char *            compressed;           /*     0     8 */
+	int32_t                    compressed_size;      /*     8     4 */
+	int32_t                    numStates;            /*    12     4 */
+	int64_t                    firstTimestamp;       /*    16     8 */
+	int64_t                    lastTimestamp;        /*    24     8 */
+
+	/* size: 32, cachelines: 1, members: 5 */
+	/* last cacheline: 32 bytes */
+};
+

@@ -1,0 +1,261 @@
+# Source: readsb @ commit 6a8287d7ad275fd3663918c74e6a7c2765b06a7e, built via nix (OXIDE1090_READSB_REFERENCE).
+# Build flags: default readsb Makefile build, OPTIMIZE=-g (unstripped, debug_info), target x86_64-linux, gcc (GCC) 16.2.0.
+# Command: pahole -C aircraft "$OXIDE1090_READSB_REFERENCE"
+struct aircraft {
+	struct aircraft *          next;                 /*     0     8 */
+	uint32_t                   addr;                 /*     8     4 */
+	addrtype_t                 addrtype;             /*    12     4 */
+	int64_t                    seen;                 /*    16     8 */
+	int64_t                    seen_pos;             /*    24     8 */
+	uint32_t                   messages;             /*    32     4 */
+	int32_t                    onActiveList;         /*    36     4 */
+	uint32_t                   receiverCount;        /*    40     4 */
+	uint32_t                   category;             /*    44     4 */
+	int64_t                    category_updated;     /*    48     8 */
+	int64_t                    trace_next_mw;        /*    56     8 */
+	/* --- cacheline 1 boundary (64 bytes) --- */
+	int64_t                    trace_next_perm;      /*    64     8 */
+	int64_t                    lastSignalTimestamp;  /*    72     8 */
+	int64_t                    trace_perm_last_timestamp; /*    80     8 */
+	fourState *                trace_current;        /*    88     8 */
+	stateChunk *               trace_chunks;         /*    96     8 */
+	int32_t                    trace_current_max;    /*   104     4 */
+	int32_t                    trace_current_len;    /*   108     4 */
+	int32_t                    trace_len;            /*   112     4 */
+	int32_t                    trace_chunk_len;      /*   116     4 */
+	int32_t                    trace_write;          /*   120     4 */
+	int32_t                    trace_writeCounter;   /*   124     4 */
+	/* --- cacheline 2 boundary (128 bytes) --- */
+	int32_t                    baro_alt;             /*   128     4 */
+	int32_t                    alt_reliable;         /*   132     4 */
+	int32_t                    geom_alt;             /*   136     4 */
+	int32_t                    geom_delta;           /*   140     4 */
+	uint32_t                   signalNext;           /*   144     4 */
+
+	/* XXX 4 bytes hole, try to pack */
+
+	double                     signalLevel[8];       /*   152    64 */
+	/* --- cacheline 3 boundary (192 bytes) was 24 bytes ago --- */
+	float                      rr_lat;               /*   216     4 */
+	float                      rr_lon;               /*   220     4 */
+	int64_t                    rr_seen;              /*   224     8 */
+	int64_t                    seenAdsbReliable;     /*   232     8 */
+	int64_t                    addrtype_updated;     /*   240     8 */
+	float                      tat;                  /*   248     4 */
+	uint16_t                   nogpsCounter;         /*   252     2 */
+	uint16_t                   receiverIdsNext;      /*   254     2 */
+	/* --- cacheline 4 boundary (256 bytes) --- */
+	int64_t                    seenPosReliable;      /*   256     8 */
+	uint64_t                   lastPosReceiverId;    /*   264     8 */
+	uint32_t                   pos_nic;              /*   272     4 */
+	uint32_t                   pos_rc;               /*   276     4 */
+	double                     lat;                  /*   280     8 */
+	double                     lon;                  /*   288     8 */
+	float                      pos_reliable_odd;     /*   296     4 */
+	float                      pos_reliable_even;    /*   300     4 */
+	int16_t                    traceWrittenForYesterday; /*   304     2 */
+	uint16_t                   mlatEPU;              /*   306     2 */
+	float                      gs_last_pos;          /*   308     4 */
+	float                      wind_speed;           /*   312     4 */
+	float                      wind_direction;       /*   316     4 */
+	/* --- cacheline 5 boundary (320 bytes) --- */
+	int32_t                    wind_altitude;        /*   320     4 */
+	float                      oat;                  /*   324     4 */
+	int64_t                    wind_updated;         /*   328     8 */
+	int64_t                    oat_updated;          /*   336     8 */
+	int64_t                    tat_updated;          /*   344     8 */
+	int32_t                    baro_rate;            /*   352     4 */
+	int32_t                    geom_rate;            /*   356     4 */
+	uint32_t                   ias;                  /*   360     4 */
+	uint32_t                   tas;                  /*   364     4 */
+	uint32_t                   squawk;               /*   368     4 */
+	uint32_t                   squawkTentative;      /*   372     4 */
+	uint32_t                   nav_altitude_mcp;     /*   376     4 */
+	uint32_t                   nav_altitude_fms;     /*   380     4 */
+	/* --- cacheline 6 boundary (384 bytes) --- */
+	uint32_t                   cpr_odd_lat;          /*   384     4 */
+	uint32_t                   cpr_odd_lon;          /*   388     4 */
+	uint32_t                   cpr_odd_nic;          /*   392     4 */
+	uint32_t                   cpr_odd_rc;           /*   396     4 */
+	uint32_t                   cpr_even_lat;         /*   400     4 */
+	uint32_t                   cpr_even_lon;         /*   404     4 */
+	uint32_t                   cpr_even_nic;         /*   408     4 */
+	uint32_t                   cpr_even_rc;          /*   412     4 */
+	float                      nav_qnh;              /*   416     4 */
+	float                      nav_heading;          /*   420     4 */
+	float                      gs;                   /*   424     4 */
+	float                      mach;                 /*   428     4 */
+	float                      track;                /*   432     4 */
+	float                      track_rate;           /*   436     4 */
+	float                      roll;                 /*   440     4 */
+	float                      mag_heading;          /*   444     4 */
+	/* --- cacheline 7 boundary (448 bytes) --- */
+	float                      true_heading;         /*   448     4 */
+	float                      calc_track;           /*   452     4 */
+	int64_t                    next_reduce_forward_DF11; /*   456     8 */
+	char                       callsign[16];         /*   464    16 */
+	emergency_t                emergency;            /*   480     4 */
+	airground_t                airground;            /*   484     4 */
+	nav_modes_t                nav_modes;            /*   488     4 */
+	cpr_type_t                 cpr_odd_type;         /*   492     4 */
+	cpr_type_t                 cpr_even_type;        /*   496     4 */
+	nav_altitude_source_t      nav_altitude_src;     /*   500     4 */
+	int32_t                    modeA_hit;            /*   504     4 */
+	int32_t                    modeC_hit;            /*   508     4 */
+	/* --- cacheline 8 boundary (512 bytes) --- */
+	int32_t                    adsb_version;         /*   512     4 */
+	int32_t                    adsr_version;         /*   516     4 */
+	int32_t                    tisb_version;         /*   520     4 */
+	heading_type_t             adsb_hrd;             /*   524     4 */
+	heading_type_t             adsb_tah;             /*   528     4 */
+	int32_t                    globe_index;          /*   532     4 */
+	sil_type_t                 sil_type;             /*   536     4 */
+	uint32_t                   nic_a:1;              /*   540: 0  4 */
+	uint32_t                   nic_c:1;              /*   540: 1  4 */
+	uint32_t                   nic_baro:1;           /*   540: 2  4 */
+	uint32_t                   nac_p:4;              /*   540: 3  4 */
+	uint32_t                   nac_v:3;              /*   540: 7  4 */
+	uint32_t                   sil:2;                /*   540:10  4 */
+	uint32_t                   gva:2;                /*   540:12  4 */
+	uint32_t                   sda:2;                /*   540:14  4 */
+	uint32_t                   alert:1;              /*   540:16  4 */
+	uint32_t                   spi:1;                /*   540:17  4 */
+	uint32_t                   pos_surface:1;        /*   540:18  4 */
+	uint32_t                   last_cpr_type:2;      /*   540:19  4 */
+	uint32_t                   tracePosBuffered:1;   /*   540:21  4 */
+	uint32_t                   surfaceCPR_allow_ac_rel:1; /*   540:22  4 */
+	uint32_t                   localCPR_allow_ac_rel:1; /*   540:23  4 */
+	uint32_t                   last_message_crc_fixed:1; /*   540:24  4 */
+	uint32_t                   is_df18_exception:1;  /*   540:25  4 */
+	uint32_t                   chunkRecompressed:1;  /*   540:26  4 */
+	uint32_t                   padding_b:5;          /*   540:27  4 */
+	data_validity              callsign_valid;       /*   544    24 */
+	data_validity              baro_alt_valid;       /*   568    24 */
+	/* --- cacheline 9 boundary (576 bytes) was 16 bytes ago --- */
+	data_validity              geom_alt_valid;       /*   592    24 */
+	data_validity              geom_delta_valid;     /*   616    24 */
+	/* --- cacheline 10 boundary (640 bytes) --- */
+	data_validity              gs_valid;             /*   640    24 */
+	data_validity              ias_valid;            /*   664    24 */
+	data_validity              tas_valid;            /*   688    24 */
+	/* --- cacheline 11 boundary (704 bytes) was 8 bytes ago --- */
+	data_validity              mach_valid;           /*   712    24 */
+	data_validity              track_valid;          /*   736    24 */
+	data_validity              track_rate_valid;     /*   760    24 */
+	/* --- cacheline 12 boundary (768 bytes) was 16 bytes ago --- */
+	data_validity              roll_valid;           /*   784    24 */
+	data_validity              mag_heading_valid;    /*   808    24 */
+	/* --- cacheline 13 boundary (832 bytes) --- */
+	data_validity              true_heading_valid;   /*   832    24 */
+	data_validity              baro_rate_valid;      /*   856    24 */
+	data_validity              geom_rate_valid;      /*   880    24 */
+	/* --- cacheline 14 boundary (896 bytes) was 8 bytes ago --- */
+	data_validity              nic_a_valid;          /*   904    24 */
+	data_validity              nic_c_valid;          /*   928    24 */
+	data_validity              nic_baro_valid;       /*   952    24 */
+	/* --- cacheline 15 boundary (960 bytes) was 16 bytes ago --- */
+	data_validity              nac_p_valid;          /*   976    24 */
+	data_validity              nac_v_valid;          /*  1000    24 */
+	/* --- cacheline 16 boundary (1024 bytes) --- */
+	data_validity              sil_valid;            /*  1024    24 */
+	data_validity              gva_valid;            /*  1048    24 */
+	data_validity              sda_valid;            /*  1072    24 */
+	/* --- cacheline 17 boundary (1088 bytes) was 8 bytes ago --- */
+	data_validity              squawk_valid;         /*  1096    24 */
+	data_validity              emergency_valid;      /*  1120    24 */
+	data_validity              airground_valid;      /*  1144    24 */
+	/* --- cacheline 18 boundary (1152 bytes) was 16 bytes ago --- */
+	data_validity              nav_qnh_valid;        /*  1168    24 */
+	data_validity              nav_altitude_mcp_valid; /*  1192    24 */
+	/* --- cacheline 19 boundary (1216 bytes) --- */
+	data_validity              nav_altitude_fms_valid; /*  1216    24 */
+	data_validity              nav_altitude_src_valid; /*  1240    24 */
+	data_validity              nav_heading_valid;    /*  1264    24 */
+	/* --- cacheline 20 boundary (1280 bytes) was 8 bytes ago --- */
+	data_validity              nav_modes_valid;      /*  1288    24 */
+	data_validity              cpr_odd_valid;        /*  1312    24 */
+	data_validity              cpr_even_valid;       /*  1336    24 */
+	/* --- cacheline 21 boundary (1344 bytes) was 16 bytes ago --- */
+	data_validity              position_valid;       /*  1360    24 */
+	data_validity              alert_valid;          /*  1384    24 */
+	/* --- cacheline 22 boundary (1408 bytes) --- */
+	data_validity              spi_valid;            /*  1408    24 */
+	int64_t                    lastAirGroundChange;  /*  1432     8 */
+	double                     latReliable;          /*  1440     8 */
+	double                     lonReliable;          /*  1448     8 */
+	char                       typeCode[4];          /*  1456     4 */
+	char                       registration[12];     /*  1460    12 */
+	/* --- cacheline 23 boundary (1472 bytes) --- */
+	char                       typeLong[64];         /*  1472    64 */
+	/* --- cacheline 24 boundary (1536 bytes) --- */
+	uint16_t                   receiverIds[12];      /*  1536    24 */
+	int64_t                    next_reduce_forward_status; /*  1560     8 */
+	unsigned char              acas_ra[7];           /*  1568     7 */
+	unsigned char              acas_flags;           /*  1575     1 */
+	data_validity              acas_ra_valid;        /*  1576    24 */
+	/* --- cacheline 25 boundary (1600 bytes) --- */
+	float                      gs_reliable;          /*  1600     4 */
+	float                      track_reliable;       /*  1604     4 */
+	int64_t                    lastMlatForce;        /*  1608     8 */
+	int64_t                    squawkTentativeChanged; /*  1616     8 */
+	double                     magneticDeclination;  /*  1624     8 */
+	int64_t                    updatedDeclination;   /*  1632     8 */
+	uint16_t                   pos_nic_reliable;     /*  1640     2 */
+	uint16_t                   pos_rc_reliable;      /*  1642     2 */
+	int32_t                    trackUnreliable;      /*  1644     4 */
+	uint64_t                   receiverId;           /*  1648     8 */
+	double                     prev_lat;             /*  1656     8 */
+	/* --- cacheline 26 boundary (1664 bytes) --- */
+	double                     prev_lon;             /*  1664     8 */
+	int64_t                    prev_pos_time;        /*  1672     8 */
+	int32_t                    speedUnreliable;      /*  1680     4 */
+	uint32_t                   lastStatusDiscarded;  /*  1684     4 */
+	int64_t                    nextJsonPortOutput;   /*  1688     8 */
+	float                      receiver_distance;    /*  1696     4 */
+	float                      receiver_direction;   /*  1700     4 */
+	data_validity              mlat_pos_valid;       /*  1704    24 */
+	/* --- cacheline 27 boundary (1728 bytes) --- */
+	double                     mlat_lat;             /*  1728     8 */
+	double                     mlat_lon;             /*  1736     8 */
+	data_validity              pos_reliable_valid;   /*  1744    24 */
+	double                     seenAdsbLat;          /*  1768     8 */
+	double                     seenAdsbLon;          /*  1776     8 */
+	int64_t                    lastStatusTs;         /*  1784     8 */
+	/* --- cacheline 28 boundary (1792 bytes) --- */
+	int64_t                    lastOverrideTs;       /*  1792     8 */
+	fourState *                traceLast;            /*  1800     8 */
+	int32_t                    traceLastNext;        /*  1808     4 */
+	char                       zeroStart;            /*  1812     1 */
+
+	/* XXX 3 bytes hole, try to pack */
+
+	uint32_t                   disc_cache_index;     /*  1816     4 */
+	uint32_t                   cpr_cache_index;      /*  1820     4 */
+	struct cpr_cache           disc_cache[4];        /*  1824    96 */
+	/* --- cacheline 30 boundary (1920 bytes) --- */
+	struct cpr_cache           cpr_cache[4];         /*  1920    96 */
+	/* --- cacheline 31 boundary (1984 bytes) was 32 bytes ago --- */
+	struct traceCache          traceCache;           /*  2016    40 */
+	/* --- cacheline 32 boundary (2048 bytes) was 8 bytes ago --- */
+	char                       ownOp[64];            /*  2056    64 */
+	/* --- cacheline 33 boundary (2112 bytes) was 8 bytes ago --- */
+	char                       year[4];              /*  2120     4 */
+	uint16_t                   dbFlags;              /*  2124     2 */
+	int8_t                     initialTraceWriteDone; /*  2126     1 */
+
+	/* XXX 1 byte hole, try to pack */
+
+	atomic_int                 traceLock;            /*  2128     4 */
+	uint32_t                   trace_chunk_overall_bytes; /*  2132     4 */
+	float                      messageRate;          /*  2136     4 */
+	uint16_t                   messageRateAcc[2];    /*  2140     4 */
+	int64_t                    nextMessageRateCalc;  /*  2144     8 */
+	char                       zeroEnd;              /*  2152     1 */
+
+	/* size: 2160, cachelines: 34, members: 208 */
+	/* sum members: 2141, holes: 3, sum holes: 8 */
+	/* sum bitfield members: 32 bits (4 bytes) */
+	/* padding: 7 */
+	/* last cacheline: 48 bytes */
+};
+

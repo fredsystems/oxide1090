@@ -1,0 +1,15 @@
+# Source: readsb @ commit 6a8287d7ad275fd3663918c74e6a7c2765b06a7e, built via nix (OXIDE1090_READSB_REFERENCE).
+# Build flags: default readsb Makefile build, OPTIMIZE=-g (unstripped, debug_info), target x86_64-linux, gcc (GCC) 16.2.0.
+# Command: pahole -C fourState "$OXIDE1090_READSB_REFERENCE"
+struct fourState {
+	struct state               no[4];                /*     0   128 */
+	/* --- cacheline 2 boundary (128 bytes) --- */
+	struct state_all           zeroAll;              /*   128    47 */
+
+	/* XXX last struct has 7 bits of padding */
+
+	/* size: 175, cachelines: 3, members: 2 */
+	/* member types with bit paddings: 1, total: 7 bits */
+	/* last cacheline: 47 bytes */
+} __attribute__((__packed__));
+

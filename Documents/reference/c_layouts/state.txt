@@ -1,0 +1,37 @@
+# Source: readsb @ commit 6a8287d7ad275fd3663918c74e6a7c2765b06a7e, built via nix (OXIDE1090_READSB_REFERENCE).
+# Build flags: default readsb Makefile build, OPTIMIZE=-g (unstripped, debug_info), target x86_64-linux, gcc (GCC) 16.2.0.
+# Command: pahole -C state "$OXIDE1090_READSB_REFERENCE"
+struct state {
+	int64_t                    timestamp:48;         /*     0: 0  8 */
+
+	/* Bitfield combined with next fields */
+
+	unsigned int               on_ground:1;          /*     4:16  4 */
+	unsigned int               stale:1;              /*     4:17  4 */
+	unsigned int               leg_marker:1;         /*     4:18  4 */
+	unsigned int               gs_valid:1;           /*     4:19  4 */
+	unsigned int               track_valid:1;        /*     4:20  4 */
+	unsigned int               baro_alt_valid:1;     /*     4:21  4 */
+	unsigned int               baro_rate_valid:1;    /*     4:22  4 */
+	unsigned int               geom_alt_valid:1;     /*     4:23  4 */
+	unsigned int               geom_rate_valid:1;    /*     4:24  4 */
+	unsigned int               roll_valid:1;         /*     4:25  4 */
+	unsigned int               ias_valid:1;          /*     4:26  4 */
+	unsigned int               padding:5;            /*     4:27  4 */
+	int32_t                    lat;                  /*     8     4 */
+	int32_t                    lon;                  /*    12     4 */
+	uint16_t                   gs;                   /*    16     2 */
+	uint16_t                   track;                /*    18     2 */
+	int16_t                    baro_alt;             /*    20     2 */
+	int16_t                    baro_rate;            /*    22     2 */
+	int16_t                    geom_alt;             /*    24     2 */
+	int16_t                    geom_rate;            /*    26     2 */
+	unsigned int               ias:12;               /*    28: 0  4 */
+	int                        roll:12;              /*    28:12  4 */
+	addrtype_t                 addrtype:5;           /*    28:24  4 */
+	int                        padding2:3;           /*    28:29  4 */
+
+	/* size: 32, cachelines: 1, members: 25 */
+	/* last cacheline: 32 bytes */
+};
+

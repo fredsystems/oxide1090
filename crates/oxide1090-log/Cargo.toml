@@ -1,0 +1,16 @@
+[package]
+name = "oxide1090-log"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "The workspace's only output path: leveled stderr diagnostics and a byte-exact stdout channel"
+
+[lints]
+workspace = true
+
+[dependencies]
+oxide1090-conv = { workspace = true }
+oxide1090-tz = { workspace = true }

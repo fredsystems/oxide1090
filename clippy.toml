@@ -8,3 +8,17 @@ allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-print-in-tests = true
 allow-dbg-in-tests = true
+
+# `std::io::stdout_locked` / `std::io::stderr_locked` are omitted: they do
+# not resolve on this toolchain (clippy warns on an unresolvable
+# `disallowed-methods` path), so there is nothing to disallow there yet.
+# `clippy::print_stdout` / `clippy::print_stderr` (denied in the workspace
+# lints) catch `print!`/`println!`/`eprint!`/`eprintln!`, but not a direct
+# `io::Write` call on a stdio handle obtained via these functions -- that
+# loophole is closed here instead, so `oxide1090-log` stays the workspace's
+# only output path. `oxide1090-log`'s own stdio handles are obtained
+# through one private module with a scoped `#[expect(clippy::disallowed_methods, ...)]`.
+disallowed-methods = [
+    { path = "std::io::stdout", reason = "all output goes through oxide1090-log" },
+    { path = "std::io::stderr", reason = "all output goes through oxide1090-log" },
+]

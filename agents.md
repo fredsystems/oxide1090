@@ -56,11 +56,12 @@ agent must read before executing a task.
 Only crates that exist right now. Each task that adds a first-party crate adds a row to this
 table in the same commit.
 
-| Crate            | Purpose                                                                                            |
-| ---------------- | -------------------------------------------------------------------------------------------------- |
-| `xtask`          | Zero-dependency build/CI orchestration (not production code).                                      |
-| `oxide1090-conv` | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`. |
-| `oxide1090-tz`   | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.              |
+| Crate            | Purpose                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- |
+| `xtask`          | Zero-dependency build/CI orchestration (not production code).                                                  |
+| `oxide1090-conv` | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`.             |
+| `oxide1090-tz`   | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.                          |
+| `oxide1090-log`  | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel. |
 
 ### Architecture, in one paragraph
 
@@ -176,6 +177,14 @@ Quick reference for what exists today:
   recording why via `FallbackReason` when nothing resolves), and `TimeZone::local()` converts a
   Unix timestamp to a non-allocating `LocalTime`, matching readsb's `localtime_r` +
   `strftime("%Y-%m-%d %T")` / `"%Z"` output for log timestamps (`oxide1090-log`, Task 01.9).
+- **`oxide1090-log`** -- the workspace's only output path (`oxide1090-conv`, `oxide1090-tz`):
+  leveled diagnostic macros (`error!`/`warn!`/`info!`/`debug!`/`trace!`, `_ts` variants with
+  readsb's `[YYYY-MM-DD HH:MM:SS.mmm ZONE]` timestamp, `debug_cat!` gated by a `Category`
+  mirroring readsb's `--debug` letters, `warn_rl!` through a `RateLimited` static) on stderr
+  with journald `<N>` priority prefixes, selected once at startup by `init`/`init_from_env`
+  (`OXIDE1090_LOG`, no CLI flag); plus `out::write`/`out::line`/`out::flush`, the separate,
+  unleveled, byte-exact stdout channel. A non-global `Logger` type backs the one global
+  instance the macros route through, so tests inject a capture sink and a fixed clock/zone.
 
 ---
 

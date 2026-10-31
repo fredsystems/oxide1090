@@ -8,6 +8,13 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Parity baseline for the differential test harness (01.13+). Pinned to
+    # the exact commit this repo is being built against; bumping it is a
+    # deliberate PR, never an automerge (see renovate.json).
+    readsb-src = {
+      url = "github:wiedehopf/readsb/6a8287d7ad275fd3663918c74e6a7c2765b06a7e";
+      flake = false;
+    };
   };
 
   outputs =
@@ -16,11 +23,84 @@
       precommit,
       nixpkgs,
       rust-overlay,
+      readsb-src,
       ...
     }:
     let
       inherit (nixpkgs) lib;
       systems = lib.filter (lib.hasSuffix "-linux") precommit.lib.supportedSystems;
+
+      # Builds the upstream C readsb reference binary from readsb-src, using
+      # its default feature set (no SDR backends -- see PLAN_01_FOUNDATION.md
+      # 01.12). Shared between `packages.<system>.readsb-reference` and the
+      # dev shells' OXIDE1090_READSB_REFERENCE export.
+      mkReadsbReference =
+        pkgs:
+        pkgs.stdenv.mkDerivation {
+          pname = "readsb-reference";
+          version = "3.16.20-6a8287d";
+          src = readsb-src;
+
+          nativeBuildInputs = [ pkgs.pkg-config ];
+          buildInputs = [
+            pkgs.zstd
+            pkgs.zlib
+            pkgs.ncurses
+          ];
+
+          # readsb's Makefile computes READSB_VERSION with `:=` by shelling
+          # out to `git show`/`git describe`/`date`, none of which are
+          # reproducible (or even available) in the Nix sandbox. Override it
+          # on the command line with the exact string the parity commit
+          # carries. Two things make this fiddly:
+          #
+          # 1. The value contains spaces ("wiedehopf git: 6a8287d"), so it
+          #    cannot go through the plain `makeFlags` attribute: when
+          #    nixpkgs' genericBuild sees an env var that isn't already a
+          #    bash array, concatTo() falls back to unquoted expansion, and
+          #    bash's default word-splitting would chop "git:" and
+          #    "6a8287d" into separate make targets ("No rule to make
+          #    target 'wiedehopf'"). Building makeFlagsArray by hand in
+          #    preBuild keeps each flag one exact argv word (confirmed
+          #    against nixpkgs' setup.sh concatTo()).
+          # 2. The Makefile's own default assignment is
+          #    `READSB_VERSION := "$(shell ...)"` -- note the literal
+          #    double quotes wrapped *around* the shell call, which become
+          #    part of the variable's value. Those embedded quotes matter:
+          #    CFLAGS later does `-DMODES_READSB_VERSION=\"$(READSB_VERSION)\"`,
+          #    and when make's recipe line is handed to /bin/sh, the
+          #    sequence `\""<value>"\"` is what shell-quotes the spaces in
+          #    <value> into one token. Overriding READSB_VERSION without
+          #    those embedded quotes reintroduces the word-splitting bug
+          #    one level down, inside the compiler recipe. So the override
+          #    must carry its own literal quotes too, matching the
+          #    Makefile's own convention exactly.
+          preBuild = ''
+            makeFlagsArray+=(
+              'READSB_VERSION="3.16.20 wiedehopf git: 6a8287d"'
+              "OPTIMIZE=-g"
+              "DISABLE_INTERACTIVE=no"
+            )
+          '';
+
+          # OPTIMIZE=-g above keeps -g in CFLAGS; dontStrip keeps fixupPhase
+          # from stripping it back out. Full DWARF is required for 01.14's
+          # pahole struct-layout dumps.
+          dontStrip = true;
+
+          installPhase = ''
+            install -Dm755 readsb $out/bin/readsb
+            ln -s readsb $out/bin/viewadsb
+          '';
+
+          meta = {
+            description = "Upstream wiedehopf/readsb C build -- the parity baseline for oxide1090's differential tests";
+            homepage = "https://github.com/wiedehopf/readsb";
+            license = lib.licenses.gpl3Plus;
+            mainProgram = "readsb";
+            platforms = lib.platforms.linux;
+          };
+        };
     in
     {
       ##########################################################################
@@ -96,6 +176,18 @@
       );
 
       ##########################################################################
+      ## PACKAGES — the upstream C readsb reference build (01.12).
+      ##########################################################################
+      packages = builtins.listToAttrs (
+        map (system: {
+          name = system;
+          value = {
+            readsb-reference = mkReadsbReference (import nixpkgs { inherit system; });
+          };
+        }) systems
+      );
+
+      ##########################################################################
       ## DEV SHELLS — `default` (interactive) and `ci` (lean) via a shared
       ## builder. Both carry the toolchain pinned by rust-toolchain.toml.
       ##########################################################################
@@ -130,6 +222,10 @@
               # Unified check result (base + rust), for its shellHook and
               # enabledPackages.
               chk = self.checks.${system}.pre-commit-check;
+
+              # The C readsb reference build (01.12), shared by both shells
+              # via OXIDE1090_READSB_REFERENCE for the 01.13 difftest harness.
+              readsbReference = self.packages.${system}.readsb-reference;
 
               corePkgs = chk.enabledPackages or [ ];
 
@@ -176,6 +272,8 @@
                     # the front of PATH in case chk.shellHook (or anything it
                     # sources) re-prepends corePkgs' own cargo/clippy.
                     export PATH="${toolchain}/bin:$PATH"
+
+                    export OXIDE1090_READSB_REFERENCE="${readsbReference}/bin/readsb"
 
                     alias pre-commit="pre-commit run --all-files"
                   '';

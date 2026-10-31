@@ -125,10 +125,28 @@
         "type": "github"
       }
     },
+    "readsb-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793451937,
+        "narHash": "sha256-dyTLCUz9w4gWAy5hwWIXcLdyxf/bdIjowp0o4A3eEc8=",
+        "owner": "wiedehopf",
+        "repo": "readsb",
+        "rev": "6a8287d7ad275fd3663918c74e6a7c2765b06a7e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "wiedehopf",
+        "repo": "readsb",
+        "rev": "6a8287d7ad275fd3663918c74e6a7c2765b06a7e",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "nixpkgs": "nixpkgs",
         "precommit": "precommit",
+        "readsb-src": "readsb-src",
         "rust-overlay": "rust-overlay_2"
       }
     },

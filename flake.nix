@@ -38,8 +38,12 @@
             # reconstruct the merged hook set the same way mkCheck does).
             gitHooks = precommit.inputs.git-hooks;
 
+            # Binary test fixtures (e.g. TZif files) contain bytes that the
+            # text hooks (mixed-line-ending, trailing-whitespace) would
+            # "fix" and corrupt.
             extraExcludes = [
               "^Documents/reference/"
+              "/tests/fixtures/"
             ];
 
             # The shared base + rust modules, exactly as mkCheck would build

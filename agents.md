@@ -1,0 +1,323 @@
+# AGENTS.md -- oxide1090 Workspace
+
+This document is the always-on orientation for AI coding agents working
+in the oxide1090 workspace. **Operational procedures are no longer
+inlined here** -- they live as opencode skills (the shared ones are
+installed at `~/.config/opencode/skills/` from fred's nixos config
+repo; oxide1090-specific ones live in this repo's `.opencode/skills/`)
+and are loaded on demand. This document gives you the map; the skills
+give you the moves.
+
+---
+
+## Execution model
+
+This repo uses the shared orchestration model. `autonomy-boundaries`
+governs when to continue versus stop: the assigned scope is the
+boundary, not a step count, and irreversible operations still need
+explicit approval. `agent-orchestration-protocol` governs sub-agent
+scoping, `plan-decomposition` governs turning plans into subtasks,
+`plan-sequencing-discipline` governs the numbered plan set (ordering,
+cross-plan dependencies, status at merge), and
+`parallel-work-isolation` governs concurrent work.
+
+**"Do task N" means all of task N, front to back, and nothing else.**
+Do not stop between subtasks to ask permission for work that is
+already in the plan. Do stop the moment a hard trigger fires -- see
+`autonomy-boundaries` for the full list, and "When to Stop" below for
+the oxide1090-specific ones.
+
+Note what that declaration does. opencode discovers the shared skills
+globally and loads them by description match, so their presence is not
+opt-in. What this section opts into is **authority**: `agents.md` is
+always-on core context and therefore outranks an on-demand skill, so
+without this declaration this file would win any conflict.
+
+If you want the older one-step-at-a-time cadence for a particular
+session, say so in the prompt (`Step-by-step mode: ...`) and it takes
+precedence for that session.
+
+---
+
+## Project Overview
+
+oxide1090 is a Rust rewrite of [readsb](https://github.com/wiedehopf/readsb), the ADS-B /
+Mode S decoder. It is a **drop-in replacement**: same binary name (`readsb`, plus the
+`viewadsb` argv[0] personality), same command-line flags, same network protocols, same files
+on disk, and the same persistent-state format, so a host can switch between C readsb and
+oxide1090 in either direction without losing data. The parity baseline is readsb commit
+`6a8287d7ad275fd3663918c74e6a7c2765b06a7e` (v3.16.20); every task targets that commit, and the
+C reference, built by the flake, is the oracle for all differential tests. Full rationale and
+the durable decisions behind these constraints live in `Documents/MASTER_PLAN.md`, which every
+agent must read before executing a task.
+
+### Workspace layout
+
+Only crates that exist right now. Each task that adds a first-party crate adds a row to this
+table in the same commit.
+
+| Crate   | Purpose                                                        |
+| ------- | -------------------------------------------------------------- |
+| `xtask` | Zero-dependency build/CI orchestration (not production code).  |
+
+### Architecture, in one paragraph
+
+Threads plus `epoll`, mirroring readsb's thread model (reader, decode, upkeep, json, globeJson,
+globeBin, misc, apiUpdate, API workers); no async runtime. The event loop is built directly on
+`rustix` (`epoll`, `eventfd`), not `mio`. Small, single-concern crates (prefix `oxide1090-`);
+protocol codec crates do encode/decode only, no I/O. **Full crate dependency direction, the
+thread model, and the stop conditions for upward dependencies are in the
+`oxide1090-architecture` skill** (created once the first crates beyond `xtask` exist, and
+grows as each task adds one).
+
+---
+
+## Non-Negotiable Rules
+
+These are always-on. The expanded forms live in skills, but the headlines:
+
+- `unsafe_code` is forbidden workspace-wide (denied via `[workspace.lints.rust]`). A crate
+  that appears to need `unsafe` is a stop-and-ask, not a judgment call.
+- Prefer clarity over cleverness.
+- No public APIs without tests.
+- No breaking changes without explanation.
+- All observable behavior must be testable.
+- **Byte-exact compatibility with the C reference is correctness.** A differential test that
+  passes only with a loosened tolerance has not passed.
+- **Correctness > performance > cleverness, and performance is a requirement, not a nicety.**
+  oxide1090 must be as fast or faster than C readsb.
+- AGENTS.md and skills are authoritative -- agents must not reinterpret, weaken, or "improve"
+  rules.
+- If a rule appears inconsistent with the codebase, stop and ask.
+- Respect crate dependency boundaries.
+- **No linking against C libraries**, with exactly one approved exception: libzstd, via the
+  `zstd` crate against the system library the flake supplies through pkg-config. This
+  exception is recorded in `deny.toml` and is not precedent for others.
+- **Minimise external crates.** Where only a small slice of a crate would be used, write an
+  in-house stand-in crate instead. Adding any new external crate is a stop-and-ask.
+- **Panic-free production code**: `unwrap()` / `expect()` forbidden outside `#[cfg(test)]` /
+  `tests/`. Enforced by the workspace lints in the root `Cargo.toml`
+  (`[workspace.lints.clippy]`), which every first-party crate inherits.
+- **No `println!` / `eprintln!` / `print!` / `eprint!` anywhere.** All output goes through
+  `oxide1090-log` (from Task 01.9): leveled diagnostics on stderr and a separate, unleveled
+  stdout channel. stdout is a byte-exact compatibility surface; stderr is not, but keeps
+  readsb's wording for messages operators and tooling rely on. Until `oxide1090-log` exists,
+  xtask's single `report.rs` module is the only exception.
+- **Errors must be explicit, typed, and structured.** No `anyhow` anywhere (xtask is
+  zero-dependency too). Error variants are hand-written (`Display` +
+  `std::error::Error`, no `thiserror`) and encode what went wrong, not what to do.
+- **No `#[allow(dead_code)]` in production modules.** Acceptable only for test-only helpers
+  and temporary refactors with an explicit TODO.
+- **Every lint exception is a scoped `#[expect(lint, reason = "...")]`.** `allow_attributes`
+  and `allow_attributes_without_reason` are both denied, so a bare `#[allow(...)]` fails the
+  build.
+- Every `.rs` file starts with the two-line header `// Copyright (C) <year> <author>` and
+  `// SPDX-License-Identifier: GPL-3.0-or-later` (files ported from the C reference
+  additionally carry that C file's original notices). Besides licensing, this keeps a file
+  from starting with `#!`, which the shebang pre-commit hook would misread.
+
+The `rust-best-practices` skill expands the panic/dead-code/cast rules. The
+`oxide1090-numeric-conversions` skill expands the `as`-casts / `oxide1090-conv` policy.
+
+---
+
+## Skills you will need in this repo
+
+| Skill | When it fires |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `oxide1090-architecture` | Crate dependency changes, thread-model work, or a protocol crate that wants to do I/O. Defines the allowed dependency direction and the stop conditions for upward dependencies. |
+| `oxide1090-bench-table` | Touching a benchmarked area. Names which bench file, bench IDs, and C counterpart to compare against (generic capture procedure lives in `performance-benchmarks`). |
+| `oxide1090-extend-or-extract` | About to make something bigger rather than give it a home: a field only an outside reader needs, a branch on an already-long function, an extra parameter, a copied computation, a `too_many_lines` / `too_many_arguments` allow. |
+| `oxide1090-module-cohesion` | Specialisation of the generic `module-cohesion` rule for this repo's crate layout; boundary table with neighbouring modules. |
+| `oxide1090-numeric-conversions` | Numeric type conversions. `as_conversions` is denied outright; use `oxide1090-conv`. |
+| `oxide1090-plan-status-lifecycle` | Changing task status in `MASTER_PLAN.md` or a `PLAN_NN_*.md` document, especially when a PR merges. Two-tables-agree invariant; merge is the `Complete` trigger. |
+| `oxide1090-state-representation` | Specialisation of the generic `state-representation` rule. The wire/state-format stop condition: converting a `bool` must not change any byte of Beast, SBS, JSON, binCraft, or state output. |
+| `oxide1090-task-activation` | Activating the next task from `MASTER_PLAN.md`. Reading list and decomposition heuristics specific to this repo (specialises `plan-decomposition`). |
+| `autonomy-boundaries` | Executing a multi-step plan. Scope is the boundary, not a step count; irreversible operations need approval. |
+| `agent-orchestration-protocol` | About to spawn sub-agents. Action classes, scope, prohibitions, stop conditions. Mandatory. |
+| `plan-decomposition` | Turning a task stub into implementable subtasks. |
+| `plan-sequencing-discipline` | Maintaining the numbered plan set: ordering, cross-plan deps, merge barrier, status at merge, index drift. |
+| `parallel-work-isolation` | Running more than one implementation agent at once. Worktrees, foundation-first, merge-back. |
+| `module-cohesion` | Generic one-concept-per-module rule (oxide1090 specifics in `oxide1090-module-cohesion`). |
+| `state-representation` | Generic bool-to-enum rule (oxide1090 high-risk sites in `oxide1090-state-representation`). |
+| `rust-best-practices` | Any Rust edit. Panic-free production, clippy maxed, no bypass. |
+| `performance-benchmarks` | Generic before/after capture procedure and 15% regression threshold (used together with `oxide1090-bench-table`). |
+| `flake-dev-shell-discipline` | About to need a system tool not in the dev shell. Add to `flake.nix`, stop, wait for `nix develop`. |
+| `nix-best-practices` | Editing any `.nix` file. `nixfmt` / `statix` / `deadnix` must pass on the first commit. |
+| `precommit-fix-loop` | When a commit is rejected by pre-commit hooks. |
+| `commit-discipline` | Before any commit / PR. Atomic commits, conventional-commits format. |
+| `testing-mandate` | Before declaring any task done. |
+| `no-summary-documents` | Before creating any new markdown file (no `PHASE_X_SUMMARY.md`, no `IMPLEMENTATION_PROGRESS.md`, etc.). |
+| `markdown-lint-discipline` | Before writing or editing any `.md` file. Common markdownlint pitfalls (MD031, MD040, table widths). |
+| `flaky-tests-are-bugs` | A test fails sporadically. Root-cause it; no retries / `#[ignore]` / longer timeouts. |
+
+---
+
+## Crate-specific guidance (one-paragraph each)
+
+The full architecture invariants live in the `oxide1090-architecture` skill (once it exists).
+Quick reference for what exists today:
+
+- **`xtask`** -- zero-dependency build/CI orchestration (hand-rolled argument parsing,
+  `std::process::Command`; no production code). Subcommands: `build`, `check`,
+  `check-default`, `fmt-check`, `fmt`, `typos`, `markdown`, `lint`, `test`, `test-default`,
+  `deny`, `machete`, `bench-compile`, `pc`, `ci`.
+
+---
+
+## Development Environment & Verification
+
+### Development environment
+
+The Nix flake dev shell, entered via `direnv allow` (or `nix develop`), is the only supported
+environment: it pins the Rust toolchain and every CI tool. The C readsb reference (flake
+package `readsb-reference`, exported as `OXIDE1090_READSB_REFERENCE`) is the behavioural
+oracle for differential tests.
+
+### Build & test commands
+
+| Command | Purpose |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| `cargo xtask ci` | Full CI: `lint`, `deny`, `machete`, `build`, `test`, `bench-compile`, `check-default`, `test-default` |
+| `cargo xtask test` | `cargo nextest run --workspace --all-features`, then `cargo test --workspace --doc --all-features` |
+| `cargo xtask test-default` | The same two commands, without `--all-features` |
+| `cargo xtask check` | `cargo clippy --workspace --all-targets --all-features -- -D warnings` |
+| `cargo xtask check-default` | The same, without `--all-features` |
+| `cargo xtask lint` | `check`, `fmt-check`, `typos`, `markdown`, in order |
+| `cargo xtask fmt-check` / `fmt` | Check / apply `cargo fmt --all` |
+| `cargo xtask deny` | `cargo deny --locked check` |
+| `cargo xtask machete` | Detect unused dependencies |
+| `cargo xtask bench-compile` | `cargo bench --workspace --no-run` |
+| `cargo xtask pc` | `test`, then `machete` -- the pre-commit hook (enabled from Task 01.7 onward) |
+| `cargo bench --workspace` | Run all benchmarks |
+
+### Verification suite (mandatory before "done")
+
+`cargo xtask ci` runs the full sequence. If any step fails, fix it. Don't ship around it. The
+`testing-mandate` skill expands the "what done means" definition.
+
+Pre-commit runs `cargo xtask pc` on every commit (from Task 01.7 onward).
+
+### Tooling
+
+- Nix devshell is the preferred environment (`nix develop` or `direnv allow`).
+- Missing tools indicate an incomplete environment, not broken code. Don't work around
+  missing tools by modifying logic. Full rule in the `flake-dev-shell-discipline` skill: add
+  to `flake.nix`, then stop and wait for the user to run `nix develop`.
+
+---
+
+## Branch & Commit Workflow
+
+- All implementation work happens on feature branches, never directly on `main`.
+- Branch naming: `task-NN/short-description` (e.g. `task-01/foundation`,
+  `task-02/cli-config`). One branch per task.
+- Commits follow conventional-commits format. Plan-subtask commits reference the subtask
+  number: `chore: 01.5 -- governance documents`. Combining multiple subtasks into one commit
+  is acceptable under specific conditions; see `commit-discipline`.
+- Each commit must leave the test suite (`cargo xtask test`) passing. No broken intermediate
+  states.
+- `--no-verify` is forbidden on commits. See `precommit-fix-loop` if a hook rejects.
+
+---
+
+## Working Modes
+
+Agents may be instructed to operate in one of:
+
+- **READ_ONLY_AUDIT** -- no code changes; find broken invariants, dead code,
+  inconsistencies.
+- **DESIGN_CRITIQUE** -- compare implementation to intended architecture; identify drift.
+- **TEST_GAP_ANALYSIS** -- find missing test coverage; describe untested scenarios.
+- **PATCH_PROPOSAL** -- describe intended changes; explain why correct; identify risks.
+- **PATCH_IMPLEMENTATION** -- implement only the approved proposal; minimal diffs; update
+  tests.
+
+The orchestrator spawning sub-agents uses the more granular **READ-ONLY / CODE-REVIEW /
+IMPLEMENTATION / COMMIT** action classes documented in `agent-orchestration-protocol`. Use
+that when decomposing.
+
+---
+
+## Multi-Step Task Protocol
+
+For tasks with ordered subtasks:
+
+1. Read the entire task document before doing anything.
+2. Reconcile the document against git before trusting it: check the current branch, whether
+   it is pushed, and whether it is ahead of or behind the target branch -- recent commits may
+   already implement steps the document still shows as open. A plan document records intent;
+   only git records what actually landed. Where they disagree on *bookkeeping* -- a step done
+   but still shown open -- git wins and the document gets corrected in passing (for
+   `MASTER_PLAN.md` specifically, `oxide1090-plan-status-lifecycle` governs the status
+   values). Where they disagree on *substance* -- the plan's technical premise no longer
+   matches the code -- that is an `autonomy-boundaries` hard stop, not a correction.
+3. Find the first incomplete step.
+4. Execute it. Keep its scope exactly as written.
+5. Run the verification suite -- confirm it passes.
+6. Update the tracking document: mark the step complete, add a brief note.
+7. Continue to the next step.
+
+Each step must leave the test suite (`cargo xtask test`) passing before the next one starts --
+a red suite is a full stop, not something to fix on the way past. `autonomy-boundaries`
+governs when to continue and when to stop; the assigned scope is the boundary, not a step
+count. Finish the task, then report.
+
+Pre-existing bugs surfaced mid-task become numbered cleanup entries in the host task's plan
+document -- the generic procedure is in `agent-orchestration-protocol`.
+
+---
+
+## Testing Philosophy (headlines)
+
+Testing is first-class code. Tests must be hermetic, order-independent, focused on observable
+behavior, written for humans first. Coverage target: 100% across crates. Duplication in tests
+is acceptable if it improves clarity. Full mandate in `testing-mandate`; benchmark procedure
+in `performance-benchmarks` + the oxide1090 catalog in `oxide1090-bench-table`; flake rules in
+`flaky-tests-are-bugs`.
+
+---
+
+## Documentation Rules
+
+- Do NOT create new markdown files by default. (See `no-summary-documents` for the full
+  prohibition list.)
+- Documentation must serve a clear, durable purpose.
+- Propose documentation changes before creating files.
+- Avoid duplicating information already present.
+
+---
+
+## AI-Specific Rules
+
+- Do NOT invent APIs.
+- Do NOT guess Mode S / ADS-B semantics or readsb behaviour.
+- Do NOT silently change behavior.
+- Do NOT refactor unrelated code.
+- Do NOT create new markdown files unless explicitly requested.
+- If intent is unclear, stop and ask.
+
+---
+
+## When to Stop
+
+`autonomy-boundaries` carries the generic trigger list, including the rule that irreversible
+operations need approval even when they are in scope. These are the oxide1090-specific
+additions:
+
+- Requirements are ambiguous, or behavior is unclear / under-specified.
+- A change would weaken a stated invariant -- particularly the crate dependency direction or
+  the compatibility bar against the C reference.
+- You're tempted to "fill in" what a Mode S / ADS-B field or a readsb behaviour "probably"
+  does. Read the C reference source at the parity commit, or the spec, or stop; do not guess.
+- A sub-task requires modifying files outside its assigned scope.
+- A plan document marks the task `TENTATIVE` or "needs maintainer approval".
+- A differential test needs its tolerance loosened to pass. That is a red flag, not a fix.
+- A change would alter any byte of any output relative to the C reference.
+
+Note what is deliberately **not** on this list: "you feel unsure but think you can guess". It
+is unfalsifiable -- an agent can always claim it, so it licenses stopping anywhere.
+Uncertainty about *Mode S / ADS-B semantics or readsb behaviour* is a real stop (above); a
+general feeling of unease about correct in-scope work is not.
+
+Correctness > completeness > speed.

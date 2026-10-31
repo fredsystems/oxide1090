@@ -65,6 +65,12 @@ multiple_crate_versions = "allow"
 # Metadata is inherited from the workspace.
 cargo_common_metadata = "allow"
 
+# Conflicts directly with rustc's `unreachable_pub` (denied in
+# [workspace.lints.rust]) for crate-internal items in private modules:
+# `unreachable_pub` demands `pub(crate)`, this lint demands `pub`.
+# `unreachable_pub` is the stricter API-surface guarantee, so it wins.
+redundant_pub_crate = "allow"
+
 # Bare `#[allow(...)]` silently suppresses a lint for good; every exception
 # must be a scoped `#[expect(..., reason = "...")]` that fails loudly once
 # the underlying issue is fixed.

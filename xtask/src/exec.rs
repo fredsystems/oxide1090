@@ -7,25 +7,35 @@
 
 use std::process::{Command, ExitCode, ExitStatus};
 
+use oxide1090_log::{error, info};
+
 use crate::plan::Step;
-use crate::report;
 
 /// Runs every step in order, stopping at (and returning the exit code of)
 /// the first failure. Returns `ExitCode::SUCCESS` once every step succeeds.
 #[must_use]
 pub(crate) fn run_all(steps: &[Step]) -> ExitCode {
     for step in steps {
-        report::echo_step(step.program, &step.args);
+        echo_step(step.program, &step.args);
         match Command::new(step.program).args(&step.args).status() {
             Ok(status) if status.success() => {}
             Ok(status) => return exit_code_from_status(status),
-            Err(error) => {
-                report::spawn_failed(step.program, &error);
+            Err(err) => {
+                error!("failed to run `{}`: {err}", step.program);
                 return ExitCode::FAILURE;
             }
         }
     }
     ExitCode::SUCCESS
+}
+
+/// Echo a command line before it runs, mirroring shell `set -x` style.
+fn echo_step(program: &str, args: &[&str]) {
+    if args.is_empty() {
+        info!("+ {program}");
+    } else {
+        info!("+ {program} {}", args.join(" "));
+    }
 }
 
 /// Translate a failed child's [`ExitStatus`] into an [`ExitCode`].

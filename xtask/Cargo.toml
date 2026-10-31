@@ -9,3 +9,6 @@ description = "Build and CI orchestration for the oxide1090 workspace (`cargo xt
 
 [lints]
 workspace = true
+
+[dependencies]
+oxide1090-log = { workspace = true }

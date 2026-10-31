@@ -58,7 +58,7 @@ table in the same commit.
 
 | Crate            | Purpose                                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------------------------- |
-| `xtask`          | Zero-dependency build/CI orchestration (not production code).                                                  |
+| `xtask`          | No external dependencies; logs via `oxide1090-log` (not production code).                                      |
 | `oxide1090-conv` | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`.             |
 | `oxide1090-tz`   | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.                          |
 | `oxide1090-log`  | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel. |
@@ -104,10 +104,9 @@ These are always-on. The expanded forms live in skills, but the headlines:
 - **No `println!` / `eprintln!` / `print!` / `eprint!` anywhere.** All output goes through
   `oxide1090-log` (from Task 01.9): leveled diagnostics on stderr and a separate, unleveled
   stdout channel. stdout is a byte-exact compatibility surface; stderr is not, but keeps
-  readsb's wording for messages operators and tooling rely on. Until `oxide1090-log` exists,
-  xtask's single `report.rs` module is the only exception.
-- **Errors must be explicit, typed, and structured.** No `anyhow` anywhere (xtask is
-  zero-dependency too). Error variants are hand-written (`Display` +
+  readsb's wording for messages operators and tooling rely on.
+- **Errors must be explicit, typed, and structured.** No `anyhow` anywhere, xtask
+  included. Error variants are hand-written (`Display` +
   `std::error::Error`, no `thiserror`) and encode what went wrong, not what to do.
 - **No `#[allow(dead_code)]` in production modules.** Acceptable only for test-only helpers
   and temporary refactors with an explicit TODO.
@@ -161,8 +160,8 @@ The `rust-best-practices` skill expands the panic/dead-code/cast rules. The
 The full architecture invariants live in the `oxide1090-architecture` skill (once it exists).
 Quick reference for what exists today:
 
-- **`xtask`** -- zero-dependency build/CI orchestration (hand-rolled argument parsing,
-  `std::process::Command`; no production code). Subcommands: `build`, `check`,
+- **`xtask`** -- no external dependencies; logs via `oxide1090-log` (hand-rolled argument
+  parsing, `std::process::Command`; no production code). Subcommands: `build`, `check`,
   `check-default`, `fmt-check`, `fmt`, `typos`, `markdown`, `lint`, `test`, `test-default`,
   `deny`, `machete`, `bench-compile`, `pc`, `ci`.
 - **`oxide1090-conv`** -- zero-dependency crate replacing `conv2`: `ValueFrom`/`ValueInto`

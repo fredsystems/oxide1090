@@ -173,7 +173,7 @@ fn resolve(token: &str) -> Option<Subcommand> {
 }
 
 /// Every subcommand's canonical name paired with its aliases, in `--help`
-/// order. Used by [`crate::report`] to render usage text; kept out of that
+/// order. Used by [`crate::help`] to render usage text; kept out of that
 /// module so `cli` stays the single source of truth for the subcommand list.
 pub(crate) fn names_and_aliases() -> impl Iterator<Item = (&'static str, &'static [&'static str])> {
     TABLE.iter().map(|entry| (entry.name, entry.aliases))

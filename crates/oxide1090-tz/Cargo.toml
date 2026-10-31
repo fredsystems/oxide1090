@@ -1,0 +1,15 @@
+[package]
+name = "oxide1090-tz"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Pure-Rust local-time conversion matching glibc's localtime_r, for byte-exact log timestamps"
+
+[lints]
+workspace = true
+
+[dependencies]
+oxide1090-conv = { workspace = true }

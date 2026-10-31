@@ -60,6 +60,7 @@ table in the same commit.
 | ---------------- | -------------------------------------------------------------------------------------------------- |
 | `xtask`          | Zero-dependency build/CI orchestration (not production code).                                      |
 | `oxide1090-conv` | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`. |
+| `oxide1090-tz`   | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.              |
 
 ### Architecture, in one paragraph
 
@@ -169,6 +170,12 @@ Quick reference for what exists today:
   rounding between floats and integers (and `f64 -> f32`); `ConvUtil` for inline
   `x.value_as::<T>()` / `x.approx_as::<T>()` / `x.approx_as_by::<T, Scheme>()` chaining. Houses
   the workspace's one sanctioned `as`-cast site (see `oxide1090-numeric-conversions`).
+- **`oxide1090-tz`** -- zero-external-dependency (`oxide1090-conv` only) pure-Rust `TZif`
+  (RFC 8536, versions 1-3) and POSIX `TZ` string parser: `TimeZone::from_env()` resolves the
+  active zone once at startup matching glibc's `TZ` precedence (falling back to UTC and
+  recording why via `FallbackReason` when nothing resolves), and `TimeZone::local()` converts a
+  Unix timestamp to a non-allocating `LocalTime`, matching readsb's `localtime_r` +
+  `strftime("%Y-%m-%d %T")` / `"%Z"` output for log timestamps (`oxide1090-log`, Task 01.9).
 
 ---
 

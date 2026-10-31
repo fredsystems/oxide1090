@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/oxide1090-conv", "xtask"]
+members = ["crates/oxide1090-conv", "crates/oxide1090-tz", "xtask"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +14,7 @@ categories = ["command-line-utilities", "aerospace"]
 publish = false
 
 [workspace.dependencies]
+oxide1090-conv = { path = "crates/oxide1090-conv" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

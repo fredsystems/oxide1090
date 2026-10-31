@@ -585,6 +585,39 @@ files added.
 notes and, if spike 1 finds mismatches, raises it with the maintainer before Task 03 is
 activated (it affects the byte-exact JSON decision).
 
+### 01.15 — Cleanup: log presentation on terminals
+
+Surfaced by the maintainer after 01.10 (commit `cc56212`): on an interactive terminal every
+log line carries a raw `<N>` journald prefix, and xtask's usage text on error is logged one
+`<3>` line at a time.
+
+**Scope:** `crates/oxide1090-log/**`, `xtask/**`, `Cargo.lock`.
+
+**What:**
+
+- Emit the `<N>` priority prefix only when stderr is connected to the systemd journal:
+  `JOURNAL_STREAM` is set to `<device>:<inode>` and matches the device and inode of
+  `/proc/self/fd/2` (read with `std::fs::metadata` and `MetadataExt`; no `unsafe`). This is
+  systemd's documented detection method. Decided once at initialisation and represented as
+  an enum, `PriorityPrefix::{Journald, Omit}`, injectable into `Logger` for tests. Otherwise
+  a line is just the (optionally timestamped) message, as readsb prints it.
+- Add an unleveled stderr channel to `out` (`err_write`, `err_line`, `err_flush`) for
+  multi-line usage text that belongs on stderr, mirroring readsb's usage-on-error output.
+- xtask: accept `help` as a subcommand equivalent to `--help` (listed in the usage text). On
+  no arguments, an unknown subcommand, or extra arguments, emit exactly one `error!` line,
+  then the usage text through the stderr channel.
+- Tests: prefix present with `Journald`, absent with `Omit`; `JOURNAL_STREAM` parsing
+  (valid, malformed, mismatched device/inode); stderr channel writes raw bytes; xtask `help`
+  parses; usage-on-error produces one error line plus raw usage text.
+
+**Verification:** `cargo xtask ci`; `cargo xtask help` and `cargo xtask bogus` show no `<N>`
+prefixes on a terminal.
+
+**Prohibitions:** no change to log levels, categories, timestamp format, or the stdout
+channel.
+
+**Stop:** report files and verification output.
+
 ## Completion Notes
 
 None yet.

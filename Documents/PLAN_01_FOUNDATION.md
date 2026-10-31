@@ -1,0 +1,472 @@
+# PLAN_01_FOUNDATION.md — Task 01: Foundation
+
+## Goal
+
+Stand up the oxide1090 repository so every later task lands into a fully governed, linted,
+tested, and differentially-testable workspace: Nix dev shell, pre-commit, xtask, lint policy,
+governance documents and skills, CI, the first in-house crate (`oxide1090-conv`), a build of
+the C readsb reference, and the skeleton of the C-versus-Rust differential test harness.
+
+No readsb functionality is ported in this task.
+
+## Status
+
+`Planned`. Branch: `task-01/foundation`.
+
+## Execution Model
+
+- Subtasks run **strictly sequentially**, in number order, on one checkout. Each is executed
+  by one IMPLEMENTATION sub-agent, reviewed by the orchestrator (CODE-REVIEW), and committed by
+  the orchestrator as one conventional commit (`chore: 01.N -- ...` / `feat: 01.N -- ...`).
+- Commits before 01.3 cannot run the `cargo xtask pc` hook because xtask does not exist yet;
+  01.1 therefore wires the Rust pre-commit module with `enableXtask = false` and 01.3 flips
+  it to `true`.
+- **Hard stops for the maintainer:**
+  - After 01.1: the maintainer runs `direnv allow` (or `nix develop`) and confirms.
+  - Before 01.8's workflows can run: the maintainer creates the GitHub repository
+    `fredsystems/oxide1090` and adds the remote.
+- Spike 01.11 results are recorded in this document's completion notes, not in new files
+  (except the layout dumps, which are durable reference material).
+
+## Cross-Cutting Decisions (fixed)
+
+- Edition 2024. `rust-toolchain.toml` (standard filename) pins one exact stable version;
+  `rust-version` in `[workspace.package]` equals that same version. One toolchain everywhere,
+  so there is no separate MSRV check. Bumps are deliberate PRs.
+- Every first-party crate: `publish = false`, `license = "GPL-3.0-or-later"` (inherited),
+  `[lints] workspace = true`.
+- Dependency entries: full `major.minor.patch`, alphabetical, declared in
+  `[workspace.dependencies]` and inherited with `.workspace = true`.
+- xtask has **zero dependencies**: hand-rolled argument parsing, `std::process::Command`.
+- Use freminal (`~/GitHub/freminal`) as the structural template where noted, but never copy
+  freminal-specific content (GUI, Windows, macOS, egui, fuzz, packaging).
+
+## Subtasks
+
+### 01.1 — Nix flake and dev shell
+
+**Scope:** `flake.nix`, `flake.lock`, `.envrc`, `rust-toolchain.toml`, `.gitignore`,
+`.gitattributes`.
+
+**What:**
+
+- `flake.nix` modelled on `~/GitHub/freminal/flake.nix`, keeping only:
+  - Inputs: `precommit` (`github:FredSystems/pre-commit-checks`), `nixpkgs`
+    (`nixos-unstable`), `rust-overlay` (follows nixpkgs). Do **not** add `readsb-src` yet
+    (01.9 does).
+  - `systems = precommit.lib.supportedSystems` filtered to Linux systems only.
+  - `checks.<system>.pre-commit-check` built exactly like freminal's: `mkBaseCheck` +
+    `mkRustCheck { enableXtask = false; xtaskType = "pc"; }` + the inline `tombiHook`, merged
+    by hand. `extraExcludes = [ "^Documents/reference/" ]`.
+  - `devShells.<system>.default` and `devShells.<system>.ci` via a shared `mkShell` helper.
+    Toolchain from `pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml`.
+    `ci` tools: the toolchain, `cargo-nextest`, `cargo-deny`, `cargo-machete`, `tombi`,
+    `typos`, `markdownlint-cli2`, `pkg-config`, `zstd` (library + headers, for the approved
+    libzstd exception), `pahole` (from `dwarves`, for 01.11). `default` = `ci` tools plus
+    `rust-analyzer` and `cargo-llvm-cov`. shellHook identical to freminal's (pre-commit hook
+    install + `alias pre-commit="pre-commit run --all-files"`).
+  - `formatter` output = `nixfmt`.
+  - No `packages`, `overlays`, or home-manager outputs.
+- `rust-toolchain.toml`: `channel` = the exact version `rust-bin.stable.latest` resolves to at
+  the locked nixpkgs/rust-overlay revision; `components = ["clippy", "rustfmt", "rust-src"]`.
+- `.envrc`: `use flake .` (shebang `#!/usr/bin/env bash`, as freminal).
+- `.gitignore`: `/target`, `.direnv/`, `result`, `result-*`, `.pre-commit-config.yaml`.
+- `.gitattributes`: `* text=auto eol=lf`.
+
+**Verification:** `nix flake check --no-build` succeeds; `nix develop .#ci -c cargo --version`
+prints the pinned version; `nixfmt --check flake.nix`, `statix check`, `deadnix --fail` clean.
+
+**Prohibitions:** no Cargo files; no `readsb-src` input; do not enable the xtask hook.
+
+**Stop:** report files and verification output. Orchestrator then **stops for the maintainer
+to run `direnv allow`**.
+
+### 01.2 — Cargo workspace skeleton, lint policy, licence files
+
+**Scope:** `Cargo.toml`, `clippy.toml`, `rustfmt.toml`, `.cargo/config.toml`, `COPYING`,
+`LICENSE`.
+
+**What:**
+
+- `COPYING` and `LICENSE`: copied byte-for-byte from `~/GitHub/readsb/` at the parity commit.
+- Root `Cargo.toml`, a virtual manifest:
+  - `[workspace]`: `resolver = "3"`, `members = []` (crates added by later subtasks).
+  - `[workspace.package]`: `version = "0.1.0"`, `edition = "2024"`,
+    `rust-version = "<same as rust-toolchain.toml>"`, `license = "GPL-3.0-or-later"`,
+    `repository = "https://github.com/fredsystems/oxide1090"`,
+    `description = "A drop-in Rust replacement for the readsb ADS-B decoder"`,
+    `keywords = ["adsb", "mode-s", "readsb", "sdr", "aviation"]`,
+    `categories = ["command-line-utilities", "aerospace"]`, `publish = false`.
+  - `[workspace.dependencies]`: empty table.
+  - `[workspace.lints.rust]`:
+
+    ```toml
+    unsafe_code = "forbid"
+    missing_docs = "deny"
+    missing_debug_implementations = "deny"
+    unreachable_pub = "deny"
+    unused_qualifications = "deny"
+    unused_lifetimes = "deny"
+    trivial_numeric_casts = "deny"
+    rust_2018_idioms = { level = "deny", priority = -1 }
+    ```
+
+  - `[workspace.lints.clippy]`: freminal's table verbatim (groups `pedantic`, `nursery`,
+    `cargo`, `all`, `style`, `correctness`, `suspicious`, `complexity`, `perf` at
+    `deny`/priority -1; `unwrap_used`, `expect_used`, `cast_possible_truncation`,
+    `cast_sign_loss`, `cast_possible_wrap` = deny; `multiple_crate_versions` and
+    `cargo_common_metadata` = allow, each with freminal's justifying comment adapted), plus
+    these additions, all `"deny"`:
+
+    ```toml
+    allow_attributes = "deny"
+    allow_attributes_without_reason = "deny"
+    as_conversions = "deny"
+    dbg_macro = "deny"
+    exit = "deny"
+    get_unwrap = "deny"
+    indexing_slicing = "deny"
+    mem_forget = "deny"
+    panic = "deny"
+    panic_in_result_fn = "deny"
+    print_stderr = "deny"
+    print_stdout = "deny"
+    string_slice = "deny"
+    todo = "deny"
+    unimplemented = "deny"
+    unreachable = "deny"
+    unwrap_in_result = "deny"
+    ```
+
+    Each addition gets a one-line comment stating why (e.g. `as_conversions`: all numeric
+    conversions go through `oxide1090-conv`; `print_*`: output only through designated
+    modules with a scoped `#[expect]`; `indexing_slicing`: hot-path exceptions need a
+    recorded benchmark).
+  - `[profile.release]`: `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`.
+  - `[profile.profiling]`: `inherits = "release"`, `debug = "full"`, `strip = "none"`.
+  - `[profile.bench]`: `debug = "line-tables-only"` only (it already inherits `release`;
+    Cargo ignores `panic` for bench and test profiles).
+- `clippy.toml`: `allow-unwrap-in-tests`, `allow-expect-in-tests`, `allow-panic-in-tests`,
+  `allow-indexing-slicing-in-tests`, `allow-print-in-tests`, `allow-dbg-in-tests` all `true`,
+  with freminal's explanatory comment adapted.
+- `rustfmt.toml`: `edition = "2024"`, `style_edition = "2024"`. Nothing else.
+- `.cargo/config.toml`: `[alias] xtask = "run --package xtask --"`.
+
+**Verification:** `cargo metadata --format-version 1 --no-deps` succeeds; `tombi lint
+--error-on-warnings Cargo.toml clippy.toml rustfmt.toml .cargo/config.toml` clean.
+
+**Prohibitions:** no crates; do not relax or reorder the freminal lint table; no lint
+outside the lists above.
+
+**Stop:** report files and verification output.
+
+### 01.3 — xtask
+
+**Scope:** `xtask/Cargo.toml`, `xtask/src/**`, root `Cargo.toml` (`members` only),
+`flake.nix` (flip `enableXtask` to `true` only).
+
+**What:**
+
+- Crate `xtask`, edition 2024, `[lints] workspace = true`, **no dependencies**.
+- Hand-rolled dispatch on `std::env::args()`: one positional subcommand, `--help` lists them.
+  Unknown subcommand: message to stderr, exit code 2. Each subcommand runs its steps in order
+  via `std::process::Command`, echoing each command line before running it, stopping at the
+  first failure and propagating its exit status.
+- Subcommands (alias in parentheses) and exact commands:
+
+  | Subcommand              | Runs                                                                                      |
+  | ----------------------- | ----------------------------------------------------------------------------------------- |
+  | `build` (`b`)           | `cargo build --workspace --all-targets --all-features`                                    |
+  | `check` (`c`)           | `cargo clippy --workspace --all-targets --all-features -- -D warnings`                    |
+  | `check-default` (`cdf`) | `cargo clippy --workspace --all-targets -- -D warnings`                                   |
+  | `fmt-check` (`fc`)      | `cargo fmt --all --check`                                                                 |
+  | `fmt` (`f`)             | `cargo fmt --all`                                                                         |
+  | `typos` (`ty`)          | `typos`                                                                                   |
+  | `markdown` (`md`)       | `markdownlint-cli2 "**/*.md" "!target"`                                                   |
+  | `lint` (`l`)            | `check`, `fmt-check`, `typos`, `markdown`                                                 |
+  | `test` (`t`)            | `nextest run` then doc tests (exact lines below the table)                                |
+  | `test-default` (`tdf`)  | the two `test` commands without `--all-features`                                          |
+  | `deny` (`d`)            | `cargo deny --locked check`                                                               |
+  | `machete` (`m`)         | `cargo-machete`                                                                           |
+  | `bench-compile` (`bc`)  | `cargo bench --workspace --no-run`                                                        |
+  | `pc`                    | `test`, then `machete`                                                                    |
+  | `ci`                    | the sequence listed below the table                                                       |
+
+  `test` runs `cargo nextest run --workspace --all-features --no-tests=pass`, then
+  `cargo test --workspace --doc --all-features`. `ci` runs, in order: `lint`, `deny`,
+  `machete`, `build`, `test`, `bench-compile`, `check-default`, `test-default`.
+
+- Printing from xtask needs `print_stdout`/`print_stderr`: confine all output to one module
+  (`xtask/src/report.rs`) carrying a module-level `#![expect(clippy::print_stdout,
+  clippy::print_stderr, reason = "xtask is a developer CLI; this module is its only output
+  path")]`. Exit codes via `std::process::ExitCode` returned from `main` (no
+  `std::process::exit`).
+- Unit tests: argument dispatch (every subcommand and alias resolves; unknown is rejected) and
+  that `ci` expands to the documented sequence. Command plans are built as data
+  (`Vec<Step>`) so they are testable without executing anything.
+- Add `"xtask"` to workspace `members`. In `flake.nix`, set `enableXtask = true`.
+
+**Verification:** `cargo xtask lint`, `cargo xtask test`, `cargo xtask machete` pass.
+`cargo xtask deny` is expected to fail until 01.4 adds `deny.toml`; record it.
+
+**Prohibitions:** no dependencies in xtask; no `#[allow]`; no subcommands beyond the table.
+
+**Stop:** report files, verification output. Orchestrator then asks the maintainer to
+re-enter the shell (the hook set changed).
+
+### 01.4 — Repository hygiene configuration
+
+**Scope:** `deny.toml`, `typos.toml`, `.dictionary.txt`, `.markdownlint-cli2.yaml`,
+`.tombi.toml`, `renovate.json`.
+
+**What:**
+
+- `deny.toml` from `~/GitHub/freminal/deny.toml`: licence allow-list reduced to `Apache-2.0`,
+  `BSD-2-Clause`, `BSD-3-Clause`, `GPL-3.0-or-later`, `ISC`, `MIT`, `MPL-2.0`,
+  `Unicode-3.0`, `Zlib`; same `[advisories]` (empty ignore, tracking-issue policy comment),
+  `[bans] multiple-versions = "warn"`, `[sources]` section. Add a comment block recording the
+  libzstd exception: `zstd`/`zstd-sys` are the only crates permitted to link a C library.
+- `typos.toml` with freminal's `[files]`/`[default]` structure, no freminal words; seed
+  `[default.extend-words]` only with words that actually trip `typos` in this repo now.
+- `.dictionary.txt`: domain words that trip codespell now (e.g. `readsb`, `ADSB`, `ICAO`).
+  Only add words that actually trigger.
+- `.markdownlint-cli2.yaml`: copy freminal's verbatim.
+- `.tombi.toml`: copy freminal's verbatim. (No `.taplo.toml`; tombi is the one TOML tool.)
+- `renovate.json`: freminal's skeleton (`extends`, `lockFileMaintenance`, `enabledManagers`
+  `nix`, `github-actions`, `cargo`; automerge split infra vs cargo) with **all**
+  freminal-specific `packageRules` removed, plus one rule: `rtl-sdr-rs` never automerges.
+
+**Verification:** `cargo xtask deny`, `cargo xtask lint`, `pre-commit run --all-files` pass.
+
+**Prohibitions:** do not add licences beyond the list; no speculative dictionary words.
+
+**Stop:** report files and verification output.
+
+### 01.5 — Governance documents
+
+**Scope:** `opencode.json`, `agents.md`, `README.md`.
+
+**What:**
+
+- `opencode.json`: freminal's verbatim structure (`instructions: ["agents.md",
+  "Documents/MASTER_PLAN.md"]`, `skills.paths`, `formatter` rustfmt edition 2024, the
+  `command` block, the `agent` block), with the `verify` command updated to
+  `cargo xtask ci`.
+- `agents.md`: freminal's section order and every generic rule verbatim (execution model;
+  "AGENTS.md and skills are authoritative"; panic-free production; typed errors, `anyhow`
+  only in xtask; no `#[allow(dead_code)]`; branch and commit workflow; working modes;
+  multi-step task protocol; testing philosophy; documentation rules; AI-specific rules; when
+  to stop). Replace freminal-specific content with:
+  - Project overview: what oxide1090 is, the parity baseline commit, workspace layout table
+    (only crates that exist; updated by each task that adds one).
+  - Non-negotiables adapted: "Byte-exact compatibility with the C reference is correctness";
+    "Correctness > performance > cleverness, and performance is a requirement, not a
+    nicety"; `unsafe_code` forbidden, a perceived need is a stop-and-ask; no C library
+    linking except the approved libzstd exception; minimise external crates (prefer a small
+    in-house crate when only a slice of a crate would be used; adding any external crate is a
+    stop-and-ask); every lint exception is a scoped `#[expect(..., reason)]`.
+  - When to stop, oxide1090 additions: do not infer what a Mode S / ADS-B field or a readsb
+    behaviour "probably" does — read the C reference source at the parity commit or the
+    spec; a differential test needs a tolerance to pass; a change would alter any byte of any
+    output relative to the C reference.
+  - Skills table: the shared global skills plus the oxide1090 skills from 01.6.
+  - Verification: `cargo xtask ci`; pre-commit runs `cargo xtask pc`.
+- `README.md`: one-paragraph description, licence statement, "drop-in replacement for readsb
+  at commit `6a8287d`", how to enter the dev shell and run `cargo xtask ci`. Nothing else.
+
+**Verification:** `cargo xtask markdown`, `typos`, `pre-commit run --all-files` pass.
+
+**Prohibitions:** no other markdown files; do not weaken any rule copied from freminal.
+
+**Stop:** report files and verification output.
+
+### 01.6 — Repo-local skills
+
+**Scope:** `.opencode/skills/oxide1090-*/SKILL.md` (8 files), `agents.md` (skills table row
+check only).
+
+**What:** frontmatter exactly two keys (`name`, `description`), description shape
+"Use ONLY when working in the oxide1090 repository AND ...". Skills:
+
+1. `oxide1090-architecture` — crate dependency direction (foundations <- decode <- signal /
+   protocols <- net / track <- outputs <- binary), thread model mirroring readsb, the rule
+   that protocol crates do no I/O, and stop conditions for upward dependencies. Written
+   against what exists after 01.7, with a "grows per task" note.
+2. `oxide1090-bench-table` — empty catalogue table (area, bench file, bench IDs, C
+   counterpart) plus the rule that every benchmarked area is compared against the C
+   reference on identical input. Generic procedure stays in `performance-benchmarks`.
+3. `oxide1090-extend-or-extract` — freminal's skill, renamed, freminal examples removed.
+4. `oxide1090-module-cohesion` — specialisation of global `module-cohesion`, exemplar to be
+   filled by the first crate with a multi-module layout; boundary table with neighbours.
+5. `oxide1090-numeric-conversions` — freminal's skill rewritten around `oxide1090-conv`
+   (API from 01.7), noting `as_conversions` is denied outright, `From` for lossless widening,
+   and the hot-path benchmark stop condition. Keeps the "`usize -> u32` is not lossless"
+   warning.
+6. `oxide1090-plan-status-lifecycle` — freminal's skill adapted to this repo's numbering
+   (task number = execution order, contiguous completed prefix, merge is the trigger, two
+   tables agree).
+7. `oxide1090-state-representation` — specialisation of global `state-representation`; the
+   wire/state-format stop condition: converting a bool must not change any byte of Beast,
+   SBS, JSON, binCraft, or state output.
+8. `oxide1090-task-activation` — specialisation of
+   `plan-decomposition`: reading list (MASTER_PLAN, the task stub, architecture skill, the C
+   reference source files the task ports), heuristics (audit before implement; types before
+   behaviour before output; every ported behaviour gets a differential test subtask; bench
+   capture subtask against C for hot paths; compat-docs subtask once those docs exist).
+
+**Verification:** `pre-commit run --all-files` passes; every skill listed in `agents.md`.
+
+**Prohibitions:** no freminal GUI/Windows content; no skills beyond these eight.
+
+**Stop:** report files and verification output.
+
+### 01.7 — `oxide1090-conv`
+
+**Scope:** `crates/oxide1090-conv/**`, root `Cargo.toml` (`members`).
+
+**What:** the in-house replacement for `conv2`, covering exactly:
+
+- `ValueFrom<Src>` / `ValueInto<Dst>` (blanket): checked, lossless-or-error conversion
+  between all primitive integer types, and integer -> float only where exact
+  (`u8/u16/u32/i8/i16/i32 -> f64`, `u8/u16/i8/i16 -> f32`). Integer pairs delegate to
+  `TryFrom`; no `as`.
+- `ApproxFrom<Src, Scheme>` / `ApproxInto<Dst, Scheme>`: float -> integer and wide integer
+  -> float. Schemes (zero-sized types): `RoundToNearest` (ties away from zero, matching C
+  `round()`), `RoundToNearestEven` (matching C `nearbyint()`/`rint()` in default rounding
+  mode), `RoundToZero` (C cast truncation), `RoundDown` (`floor`), `RoundUp` (`ceil`).
+  Float -> int checks NaN and range **after** rounding.
+- `ConvUtil` extension trait: `value_as::<T>()`, `approx_as::<T>()` (`RoundToNearest`
+  default), `approx_as_by::<T, S>()`.
+- Error type `ConvError { NegOverflow, PosOverflow, NotANumber }` with hand-written
+  `Display` and `std::error::Error`. `#[must_use]` where appropriate, `#[inline]` on all
+  conversion functions.
+- The float paths require `as` after the checks: confine to one private module carrying a
+  module-level `#![expect(clippy::as_conversions, clippy::cast_possible_truncation,
+  clippy::cast_sign_loss, clippy::cast_possible_wrap, clippy::cast_precision_loss,
+  reason = "range-checked above; this module is the workspace's only sanctioned as-cast
+  site")]`.
+- Tests: every scheme at ties (±0.5, ±1.5, ±2.5), at each target type's bounds and one past
+  them, NaN, ±infinity, -0.0; exhaustive `i8`/`u8`/`i16`/`u16` round trips. A divan or
+  criterion bench is **not** added in this subtask.
+- Header comment: GPL-3.0-or-later notice (new code, Fred Clausen).
+- Add `crates/oxide1090-conv` to `members`; add a row to the `agents.md` workspace table.
+
+**Verification:** `cargo xtask ci` passes (with 01.4's `deny.toml` present).
+
+**Prohibitions:** no dependencies; no conversions beyond those listed; no `as` outside the
+designated module.
+
+**Stop:** report files, test count, verification output.
+
+### 01.8 — CI workflows
+
+**Scope:** `.github/workflows/ci.yml`, `.github/workflows/security-audit.yml`.
+
+**What:**
+
+- `ci.yml`, triggers `pull_request` and `merge_group`, concurrency cancel per ref. All jobs
+  run inside `nix develop .#ci` (Determinate Systems nix installer + magic-nix-cache, as in
+  freminal), Linux x86_64 runners only:
+  - `pre-commit`: `pre-commit run --all-files`.
+  - `check`: `cargo xtask check` and `cargo xtask check-default`.
+  - `test`: `cargo xtask test` and `cargo xtask test-default`.
+  - `deny`: `cargo xtask deny`.
+  - `bench-compile`: `cargo xtask bench-compile`.
+  - `ci-success`: required aggregator, fails unless every job above succeeded (freminal's
+    pattern, minus the merge-queue fast-path).
+- `security-audit.yml`: adapted from freminal's (daily `cargo deny check advisories` with
+  issue sync), run inside `nix develop .#ci`.
+- Action versions pinned to the same refs freminal uses.
+
+**Verification:** `pre-commit run --all-files` (includes `check-github-workflows`) passes.
+Live run happens on the first PR once the maintainer has created the remote.
+
+**Prohibitions:** no macOS/Windows/ARM legs; no coverage, fuzz, bench-trend, release, or
+flake-update workflows.
+
+**Stop:** report files and verification output.
+
+### 01.9 — C readsb reference build
+
+**Scope:** `flake.nix`, `flake.lock`.
+
+**What:**
+
+- Input `readsb-src`: `github:wiedehopf/readsb/6a8287d7ad275fd3663918c74e6a7c2765b06a7e`,
+  `flake = false`.
+- `packages.<system>.readsb-reference`: `stdenv.mkDerivation` building with `make` using
+  readsb's default feature set (no SDR libraries), `DISABLE_INTERACTIVE=no` (ncurses as a
+  build input, to match a default build's option table), `OPTIMIZE="-g"` so layouts can be
+  dumped, and `READSB_VERSION="3.16.20 wiedehopf git: 6a8287d"` overriding the Makefile's
+  date/git-derived value so the build is reproducible. Build inputs: `zstd`, `zlib`,
+  `ncurses`, `pkg-config`. Install `readsb` to `$out/bin`, plus `viewadsb` as a symlink.
+- Dev shells export `OXIDE1090_READSB_REFERENCE` = path to that `readsb` binary.
+
+**Verification:** `nix build .#readsb-reference`; `result/bin/readsb --help` exits 0;
+`result/bin/readsb --version` prints the overridden version; `nix flake check --no-build`;
+nix lints clean.
+
+**Prohibitions:** do not patch readsb sources; do not enable SDR backends.
+
+**Stop:** report files and verification output. Orchestrator asks the maintainer to
+re-enter the shell (env var added).
+
+### 01.10 — `oxide1090-difftest` skeleton
+
+**Scope:** `crates/oxide1090-difftest/**`, root `Cargo.toml` (`members`), `agents.md`
+(workspace table row).
+
+**What:** library crate (std only) that later tasks build on:
+
+- `Reference::from_env()` reads `OXIDE1090_READSB_REFERENCE`; typed error if unset or not
+  executable.
+- `Invocation { args: Vec<OsString>, stdin: Option<Vec<u8>>, timeout: Duration, workdir:
+  PathBuf }` and `run(binary, &Invocation) -> Result<Capture, DiffTestError>`; `Capture`
+  holds exit status, stdout bytes, stderr bytes, and a snapshot of every file under
+  `workdir` (relative path -> bytes). Timeout enforced by polling `try_wait`; the child is
+  killed on timeout.
+- `compare(&Capture, &Capture) -> Comparison`: byte-exact on exit status, stdout, stderr,
+  and every file; a mismatch reports the first differing path and byte offset with a short
+  hex context window. A `Normalise` hook trait exists for later tasks (no implementations
+  yet).
+- Integration test (skipped with a clear message when the env var is unset, so plain
+  `cargo test` outside the dev shell still passes): runs the reference with `--help` and
+  `--usage`, asserts exit 0 and non-empty stdout, and compares the reference against itself
+  (must be identical).
+
+**Verification:** `cargo xtask ci` passes inside the dev shell.
+
+**Prohibitions:** no readsb behaviour ported; no external dependencies.
+
+**Stop:** report files, test results, verification output.
+
+### 01.11 — Spikes (feeds Tasks 03, 08, 09)
+
+**Scope:** scratch work only in `/tmp/opencode/oxide1090-spikes/`; the only repository
+writes are `Documents/reference/c_layouts/*.txt`.
+
+**What:**
+
+1. **Float formatting parity.** A C program and a Rust program print the same 1,000,000
+   deterministic pseudo-random `f64` values (including ties at 1-6 decimals, negatives,
+   -0.0, very large and very small magnitudes) using readsb's formats: `%.0f`, `%.1f`,
+   `%.2f`, `%.3f`, `%.6f`, `%.8f`, `%.9g` and the Rust `{:.N}` equivalents. Report
+   whether outputs are identical and characterise every mismatch.
+2. **C struct layouts.** Run `pahole` on `result/bin/readsb` (from 01.9) and save the output
+   for `struct aircraft`, `struct binCraft`, `struct state`, `struct state_all`,
+   `struct stateChunk`, `struct fourState`, `struct heatEntry`, `struct distCoords` to
+   `Documents/reference/c_layouts/<struct>.txt` on x86_64. Note anything ABI-dependent that
+   would differ on aarch64 (bitfield packing, padding, `long` sizes).
+
+**Verification:** reports delivered; `pre-commit run --all-files` passes with the layout
+files added.
+
+**Prohibitions:** no workspace crate changes; no other repository files.
+
+**Stop:** report findings. The orchestrator records them in this document's completion
+notes and, if spike 1 finds mismatches, raises it with the maintainer before Task 03 is
+activated (it affects the byte-exact JSON decision).
+
+## Completion Notes
+
+None yet.

@@ -11,7 +11,8 @@ No readsb functionality is ported in this task.
 
 ## Status
 
-`Planned`. Branch: `task-01/foundation`.
+`In progress`. Branch: `task-01/foundation`. All subtasks are complete; the task moves to
+`Pending merge` once the GitHub repository exists and the PR is open.
 
 ## Execution Model
 
@@ -47,7 +48,7 @@ No readsb functionality is ported in this task.
 
 ## Subtasks
 
-### 01.1 — Nix flake and dev shell
+### 01.1 — Nix flake and dev shell — done 2026-10-31
 
 **Scope:** `flake.nix`, `flake.lock`, `.envrc`, `rust-toolchain.toml`, `.gitignore`,
 `.gitattributes`.
@@ -85,7 +86,7 @@ prints the pinned version; `nixfmt --check flake.nix`, `statix check`, `deadnix 
 **Stop:** report files and verification output. Orchestrator then **stops for the maintainer
 to run `direnv allow`**.
 
-### 01.2 — Cargo workspace skeleton, lint policy, licence files
+### 01.2 — Cargo workspace skeleton, lint policy, licence files — done 2026-10-31
 
 **Scope:** `Cargo.toml`, `clippy.toml`, `rustfmt.toml`, `.cargo/config.toml`, `COPYING`,
 `LICENSE`.
@@ -164,7 +165,7 @@ outside the lists above.
 
 **Stop:** report files and verification output.
 
-### 01.3 — xtask
+### 01.3 — xtask — done 2026-10-31
 
 **Scope:** `xtask/Cargo.toml`, `xtask/src/**`, root `Cargo.toml` (`members` only),
 `Cargo.lock`.
@@ -219,7 +220,7 @@ the doc-test half of `test` (no library crate until 01.7).
 
 **Stop:** report files and verification output.
 
-### 01.4 — Repository hygiene configuration
+### 01.4 — Repository hygiene configuration — done 2026-10-31
 
 **Scope:** `deny.toml`, `typos.toml`, `.dictionary.txt`, `.markdownlint-cli2.yaml`,
 `.tombi.toml`, `renovate.json`.
@@ -247,7 +248,7 @@ the doc-test half of `test` (no library crate until 01.7).
 
 **Stop:** report files and verification output.
 
-### 01.5 — Governance documents
+### 01.5 — Governance documents — done 2026-10-31
 
 **Scope:** `opencode.json`, `agents.md`, `README.md`.
 
@@ -289,7 +290,7 @@ the doc-test half of `test` (no library crate until 01.7).
 
 **Stop:** report files and verification output.
 
-### 01.6 — Repo-local skills
+### 01.6 — Repo-local skills — done 2026-10-31
 
 **Scope:** `.opencode/skills/oxide1090-*/SKILL.md` (8 files), `agents.md` (skills table row
 check only).
@@ -329,7 +330,7 @@ check only).
 
 **Stop:** report files and verification output.
 
-### 01.7 — `oxide1090-conv`
+### 01.7 — `oxide1090-conv` — done 2026-10-31
 
 **Scope:** `crates/oxide1090-conv/**`, root `Cargo.toml` (`members`), `Cargo.lock`,
 `agents.md` (workspace table row), `flake.nix` (`enableXtask = true` only).
@@ -372,7 +373,7 @@ designated module.
 **Stop:** report files, test count, verification output. Orchestrator then asks the
 maintainer to re-enter the shell (the hook set changed).
 
-### 01.8 — `oxide1090-tz`
+### 01.8 — `oxide1090-tz` — done 2026-10-31
 
 **Scope:** `crates/oxide1090-tz/**`, root `Cargo.toml` (`members`), `Cargo.lock`, `agents.md`
 (workspace table row).
@@ -411,7 +412,7 @@ zone on every call.
 
 **Stop:** report files, test count, verification output.
 
-### 01.9 — `oxide1090-log`
+### 01.9 — `oxide1090-log` — done 2026-10-31
 
 **Scope:** `crates/oxide1090-log/**`, root `Cargo.toml` (`members`), `Cargo.lock`,
 `agents.md` (workspace table row, plus the logging rule in Non-Negotiables).
@@ -459,7 +460,7 @@ log level.
 
 **Stop:** report files, test count, verification output.
 
-### 01.10 — Move xtask onto `oxide1090-log`
+### 01.10 — Move xtask onto `oxide1090-log` — done 2026-10-31
 
 **Scope:** `xtask/**`, `Cargo.lock`.
 
@@ -476,7 +477,7 @@ behave as before.
 
 **Stop:** report files and verification output.
 
-### 01.11 — CI workflows
+### 01.11 — CI workflows — done 2026-10-31
 
 **Scope:** `.github/workflows/ci.yml`, `.github/workflows/security-audit.yml`.
 
@@ -504,7 +505,7 @@ flake-update workflows.
 
 **Stop:** report files and verification output.
 
-### 01.12 — C readsb reference build
+### 01.12 — C readsb reference build — done 2026-10-31
 
 **Scope:** `flake.nix`, `flake.lock`.
 
@@ -529,7 +530,7 @@ nix lints clean.
 **Stop:** report files and verification output. Orchestrator asks the maintainer to
 re-enter the shell (env var added).
 
-### 01.13 — `oxide1090-difftest` skeleton
+### 01.13 — `oxide1090-difftest` skeleton — done 2026-10-31
 
 **Scope:** `crates/oxide1090-difftest/**`, root `Cargo.toml` (`members`), `agents.md`
 (workspace table row).
@@ -558,7 +559,7 @@ re-enter the shell (env var added).
 
 **Stop:** report files, test results, verification output.
 
-### 01.14 — Spikes (feeds Tasks 03, 08, 09)
+### 01.14 — Spikes (feeds Tasks 03, 08, 09) — done 2026-10-31
 
 **Scope:** scratch work only in `/tmp/opencode/oxide1090-spikes/`; the only repository
 writes are `Documents/reference/c_layouts/*.txt`.
@@ -585,7 +586,7 @@ files added.
 notes and, if spike 1 finds mismatches, raises it with the maintainer before Task 03 is
 activated (it affects the byte-exact JSON decision).
 
-### 01.15 — Cleanup: log presentation on terminals
+### 01.15 — Cleanup: log presentation on terminals — done 2026-10-31
 
 Surfaced by the maintainer after 01.10 (commit `cc56212`): on an interactive terminal every
 log line carries a raw `<N>` journald prefix, and xtask's usage text on error is logged one
@@ -620,4 +621,124 @@ channel.
 
 ## Completion Notes
 
-None yet.
+### 01.1 (commits `afce761`, `17854f4`, `06004e7`)
+
+- Toolchain pinned to Rust 1.99.1 (`rust-bin.stable.latest` at the locked rust-overlay
+  revision); `rust-version` matches.
+- `cargo-llvm-cov` is built with `doCheck = false` in the default shell: its own test suite
+  crashes on the locked nixpkgs (upstream packaging issue, cited in `flake.nix`).
+  `rust-analyzer` comes from nixpkgs, default shell only.
+- `.envrc` made executable and an empty `.dictionary.txt` added so the shared shebang and
+  codespell hooks could run on the first commit.
+- Fix `17854f4`: the pre-commit module's nixpkgs `cargo`/`clippy` (1.99.0) shadowed the
+  pinned toolchain on `PATH`, breaking `cargo clippy`; the toolchain now comes first.
+- Fix `06004e7`: the `mixed-line-ending` hook corrupted binary TZif fixtures; `/tests/fixtures/`
+  is excluded from pre-commit and `*.tzif` is marked binary in `.gitattributes`.
+
+### 01.2 (commit `b3670f3`)
+
+- Lint tables, profiles, `clippy.toml` test exemptions, and licence files as specified. Every
+  lint name and `clippy.toml` key was validated against clippy 1.99.1 in a throwaway crate.
+
+### 01.3 (commit `ad47832`)
+
+- Zero-dependency xtask; command plans are data and fully unit-tested (23 tests at the time).
+- Every `.rs` file now starts with the SPDX header: a file beginning with `#![...]` was
+  misread by the shebang hook. Recorded as a rule in `agents.md` (01.5).
+
+### 01.4 (commit `2f96c21`)
+
+- `Wirth` (readsb's author) and `flate` (`flate2`) are the only typos/codespell allowances.
+  `.markdownlint-cli2.yaml` additionally ignores `.direnv/**` and `target/**`.
+
+### 01.5 (commit `d526901`)
+
+- `agents.md` follows freminal's section order with every generic rule kept; oxide1090
+  additions as specified, including the output rule.
+
+### 01.6 (commit `89bdeab`)
+
+- Eight repo-local skills. `oxide1090-module-cohesion` deliberately leaves its exemplar
+  unset until a crate establishes one.
+
+### 01.7 (commit `7df1a97`)
+
+- `oxide1090-conv`, 50 tests. Decisions: integer -> float and `f64 -> f32` approximations are
+  implemented for `RoundToNearestEven` only (what the hardware conversion does); a trait's
+  default scheme only applies through the explicit trait path, documented in the crate.
+  `f64 -> f32` passes infinities through and reports overflow only for finite sources. The
+  sanctioned `as` module expects four cast lints (`cast_possible_wrap` never fires there).
+- The xtask pre-commit hook was enabled in this commit.
+
+### 01.8 (commits `23d8215`, `b6cfc4c`)
+
+- `redundant_pub_crate` (nursery) contradicts rustc's `unreachable_pub` for crate-internal
+  items; resolved workspace-wide in favour of `unreachable_pub` (`23d8215`).
+- `oxide1090-tz`, 63 tests. glibc precedence confirmed against `tzset.c`; default DST rule
+  `M3.2.0,M11.1.0`. Zone resolution is a parametrised private function because `env::set_var`
+  is `unsafe` in edition 2024. `LocalTime` fields are `i64` to avoid narrowing. On NixOS the
+  zoneinfo database is `/etc/zoneinfo`, not `/usr/share/zoneinfo`; the system-zoneinfo test
+  skips there unless `TZDIR` is set.
+
+### 01.9 (commit `52ad744`)
+
+- `oxide1090-log`, 44 tests at the time. readsb has no `MODES_DEBUG_*` constants at the
+  parity commit; `Category` variants are named after the `Modes.debug_*` fields set by each
+  `--debug` letter (28 letters; `v` sets `Modes.verbose` and is excluded).
+- Writing through `io::Write` sidestepped the print lints, so `std::io::stdout` and
+  `std::io::stderr` are now `disallowed-methods` in `clippy.toml`, permitted only in the
+  crate's `stdio.rs`. Enforcement was demonstrated.
+- `testing::{CaptureSink, FixedClock}` are public so later crates can assert on log output.
+
+### 01.10 (commit `cc56212`)
+
+- xtask's `report.rs` deleted; its modules reverted from `pub mod` to private `mod` now that
+  `redundant_pub_crate` is allowed.
+
+### 01.11 (commit `b1635c1`)
+
+- Jobs run inside `nix develop .#ci` with Swatinem rust-cache; action refs pinned to
+  freminal's. `actionlint` clean. Not yet exercised on GitHub (no remote).
+
+### 01.12 (commit `e3a25a9`)
+
+- The version override needs `makeFlagsArray` (plain `makeFlags` word-splits) and literal
+  quotes inside the value, because the Makefile embeds `READSB_VERSION` in a quoted `-D`
+  flag. `readsb --version` prints `readsb version: 3.16.20 wiedehopf git: 6a8287d`.
+
+### 01.13 (commit `9429f99`)
+
+- `oxide1090-difftest`, 27 tests; the integration test runs against the C reference in the
+  dev shell. No dependency on `oxide1090-conv` was needed. Timeouts return the partial
+  output; symlinks in a workdir are recorded, not followed; `compare` reports the first
+  differing shared file plus every one-sided file.
+
+### 01.14 (commit `a3247a2`)
+
+- **Float formatting:** across 1,000,000 bit-identical `f64` values (ties at 0-6 decimals,
+  subnormals, 1e-300..1e300, ADS-B magnitudes, signed zeros, infinities), Rust `{:.N}`
+  matches glibc `%.Nf` exactly for N = 0, 1, 2, 3, 6, 8. The only difference is NaN: glibc
+  prints `nan` / `-nan`, Rust prints `NaN`. readsb uses only `%f`-family formats (precisions
+  0-8 and bare `%f`); `%g` and `%e` are not used. Consequence for Tasks 06-08: implement
+  fixed-precision formatting with `{:.N}`, treat a NaN reaching a formatter as a bug, and no
+  `%g` support is needed. Byte-exact JSON stands.
+- **Struct layouts:** all eight structs found; sizes `aircraft` 2160, `binCraft` 112, `state`
+  32, `state_all` 47 (packed), `stateChunk` 32, `fourState` 175 (packed), `heatEntry` 16,
+  `distCoords` 16 bytes. Dumps in `Documents/reference/c_layouts/`. A cross-compiled
+  aarch64 build of `state` / `state_all` produced identical layouts. Plain `char` is signed
+  on x86_64 and unsigned on aarch64; it does not affect these layouts, and the Rust side
+  uses `u8` for the character buffers.
+
+### 01.15 (commit `c33a094`)
+
+- Cleanup for a defect introduced by 01.9's specification: the `<N>` journald prefix was
+  printed unconditionally. It is now emitted only when `JOURNAL_STREAM` matches fd 2,
+  verified by running xtask as a transient systemd unit. Added an unleveled stderr channel;
+  xtask accepts `help` and prints usage errors as one error line plus raw usage text.
+- Review practice adopted: subtasks that change user-visible output are reviewed by running
+  the commands and reading the literal output, not only the pass/fail result.
+
+### Workspace state at the end of Task 01
+
+- Crates: `xtask`, `oxide1090-conv`, `oxide1090-tz`, `oxide1090-log`, `oxide1090-difftest`.
+- 216 tests (nextest) plus doc tests, all passing under `cargo xtask ci`.

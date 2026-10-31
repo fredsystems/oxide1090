@@ -85,10 +85,10 @@ a maintainer decision recorded here first.
   compatibility surface. stderr diagnostics are not: they keep readsb's wording for messages
   operators and tooling rely on, but add log levels.
 - All output goes through the in-house `oxide1090-log` crate (no `println!`/`eprintln!`
-  anywhere, xtask included): leveled diagnostics with journald `<N>` priority prefixes,
-  category-gated debug output mirroring readsb's `--debug` letters, level selected by the
-  `OXIDE1090_LOG` environment variable (no new CLI flag), plus a separate unleveled stdout
-  channel.
+  anywhere, xtask included): leveled diagnostics (journald `<N>` priority prefixes only when
+  stderr is the journal), category-gated debug output mirroring readsb's `--debug` letters,
+  level selected by the `OXIDE1090_LOG` environment variable (no new CLI flag), plus separate
+  unleveled stdout and stderr channels.
 - Log timestamps use local time with the zone abbreviation, as readsb does, via the in-house
   `oxide1090-tz` crate (TZif and POSIX TZ string parsing, honouring `TZ`).
 
@@ -124,7 +124,7 @@ a maintainer decision recorded here first.
 
 | #   | Task                                 | Plan Document                      | Status  | Dependencies |
 | --- | ------------------------------------ | ---------------------------------- | ------- | ------------ |
-| 01  | Foundation                           | `PLAN_01_FOUNDATION.md`            | Planned | none         |
+| 01  | Foundation                           | `PLAN_01_FOUNDATION.md`            | In progress | none     |
 | 02  | Command-line parity                  | `PLAN_02_CLI.md`                   | Stub    | 01           |
 | 03  | Decoding core                        | `PLAN_03_DECODE.md`                | Stub    | 01           |
 | 04  | Signal path (ifile)                  | `PLAN_04_SIGNAL.md`                | Stub    | 02, 03       |
@@ -168,4 +168,4 @@ Allocated a task number only when scheduled. Listing here implies no order.
 
 | Task | Started | Completed | Notes |
 | ---- | ------- | --------- | ----- |
-| 01   |         |           |       |
+| 01   | 2026-10-31 |        | All 15 subtasks committed on `task-01/foundation`; awaiting GitHub remote and PR |

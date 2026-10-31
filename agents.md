@@ -183,9 +183,10 @@ Quick reference for what exists today:
   leveled diagnostic macros (`error!`/`warn!`/`info!`/`debug!`/`trace!`, `_ts` variants with
   readsb's `[YYYY-MM-DD HH:MM:SS.mmm ZONE]` timestamp, `debug_cat!` gated by a `Category`
   mirroring readsb's `--debug` letters, `warn_rl!` through a `RateLimited` static) on stderr
-  with journald `<N>` priority prefixes, selected once at startup by `init`/`init_from_env`
-  (`OXIDE1090_LOG`, no CLI flag); plus `out::write`/`out::line`/`out::flush`, the separate,
-  unleveled, byte-exact stdout channel. A non-global `Logger` type backs the one global
+  with journald `<N>` priority prefixes only when stderr is the journal (`JOURNAL_STREAM`),
+  level selected once at startup by `init`/`init_from_env` (`OXIDE1090_LOG`, no CLI flag);
+  plus `out::write`/`out::line`/`out::flush`, the separate, unleveled, byte-exact stdout
+  channel, and `out::err_write`/`out::err_line`/`out::err_flush` for unleveled stderr text. A non-global `Logger` type backs the one global
   instance the macros route through, so tests inject a capture sink and a fixed clock/zone.
 - **`oxide1090-difftest`** -- std-only harness for comparing the C readsb reference against
   oxide1090 (or the reference against itself): `Reference::from_env()` resolves

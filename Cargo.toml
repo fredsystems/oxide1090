@@ -1,0 +1,121 @@
+[workspace]
+resolver = "3"
+members = []
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/fredsystems/oxide1090"
+description = "A drop-in Rust replacement for the readsb ADS-B decoder"
+keywords = ["adsb", "mode-s", "readsb", "sdr", "aviation"]
+categories = ["command-line-utilities", "aerospace"]
+publish = false
+
+[workspace.dependencies]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+missing_debug_implementations = "deny"
+unreachable_pub = "deny"
+unused_qualifications = "deny"
+unused_lifetimes = "deny"
+trivial_numeric_casts = "deny"
+rust_2018_idioms = { level = "deny", priority = -1 }
+
+# Members opt in with `[lints] workspace = true`.
+[workspace.lints.clippy]
+# Lint groups. Priority -1 so the individual lints below can override them.
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+cargo = { level = "deny", priority = -1 }
+all = { level = "deny", priority = -1 }
+style = { level = "deny", priority = -1 }
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "deny", priority = -1 }
+complexity = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+
+# Panic-free production code. Test code is exempted via `clippy.toml`
+# (`allow-unwrap-in-tests` / `allow-expect-in-tests`).
+unwrap_used = "deny"
+expect_used = "deny"
+
+# Explicit deny for the three cast lints that guard against silent
+# truncation/sign-loss/wrap in numeric conversions. These are already part
+# of `clippy::pedantic` above, but naming them directly documents the
+# contract and survives any future reorganization of the pedantic group.
+# All numeric conversions go through `oxide1090-conv`; any remaining `as`
+# cast must be covered by a scoped `#[expect(...)]` with a justification
+# comment per agents.md.
+cast_possible_truncation = "deny"
+cast_sign_loss = "deny"
+cast_possible_wrap = "deny"
+
+# Transitive duplicate dependency versions are tracked, not banned outright:
+# pinning every transitive dependency to a single version across a large
+# ecosystem is often infeasible, and `deny.toml` (`[bans]
+# multiple-versions = "warn"`) already surfaces every duplicate for review.
+# Revisit once `[workspace.dependencies]` is populated and any specific
+# duplication turns out to be fixable.
+multiple_crate_versions = "allow"
+
+# Metadata is inherited from the workspace.
+cargo_common_metadata = "allow"
+
+# Bare `#[allow(...)]` silently suppresses a lint for good; every exception
+# must be a scoped `#[expect(..., reason = "...")]` that fails loudly once
+# the underlying issue is fixed.
+allow_attributes = "deny"
+# Every `#[expect]` must carry a reason so exceptions stay self-documenting.
+allow_attributes_without_reason = "deny"
+# All numeric conversions go through `oxide1090-conv` (Task 01.7); no other
+# module may reach for `as`.
+as_conversions = "deny"
+# Debug scaffolding must never reach committed code.
+dbg_macro = "deny"
+# `std::process::exit` bypasses `Drop`/cleanup; xtask returns `ExitCode`
+# from `main` instead.
+exit = "deny"
+# Same panic-free policy as `unwrap_used`, applied to `Option`/`Result`
+# access helpers that unwrap internally.
+get_unwrap = "deny"
+# Hot-path exceptions need a recorded benchmark and a scoped `#[expect]`.
+indexing_slicing = "deny"
+# Leaking a value silently breaks resource cleanup.
+mem_forget = "deny"
+# Production code must return typed errors, not panic.
+panic = "deny"
+# A `Result`-returning function that can still panic defeats its own
+# signature.
+panic_in_result_fn = "deny"
+# Output only through designated modules with a scoped `#[expect]`.
+print_stderr = "deny"
+# Output only through designated modules with a scoped `#[expect]`.
+print_stdout = "deny"
+# Byte-index string slicing can panic on non-char-boundary UTF-8 input.
+string_slice = "deny"
+# Unfinished work must not land on the branch.
+todo = "deny"
+# Unfinished work must not land on the branch.
+unimplemented = "deny"
+# An "unreachable" branch that is actually reachable panics in production.
+unreachable = "deny"
+# A `Result`-returning function that can still unwrap defeats its own
+# signature.
+unwrap_in_result = "deny"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+[profile.profiling]
+inherits = "release"
+debug = "full"
+strip = "none"
+
+[profile.bench]
+debug = "line-tables-only"

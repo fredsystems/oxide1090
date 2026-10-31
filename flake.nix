@@ -157,10 +157,21 @@
               mkOxide1090Shell =
                 extraTools:
                 pkgs.mkShell {
-                  buildInputs = corePkgs ++ ciTools ++ extraTools;
+                  # ciTools (which starts with the pinned `toolchain`) must come
+                  # before corePkgs: mkShell's PATH lists earlier buildInputs
+                  # first, and corePkgs carries the pre-commit module's own
+                  # nixpkgs-provided cargo/clippy, which would otherwise shadow
+                  # the pinned toolchain and break version-sensitive clippy
+                  # runs (rust-toolchain.toml pins a newer rustc than nixpkgs).
+                  buildInputs = ciTools ++ corePkgs ++ extraTools;
 
                   shellHook = ''
                     ${chk.shellHook}
+
+                    # Belt-and-suspenders: force the pinned toolchain back to
+                    # the front of PATH in case chk.shellHook (or anything it
+                    # sources) re-prepends corePkgs' own cargo/clippy.
+                    export PATH="${toolchain}/bin:$PATH"
 
                     alias pre-commit="pre-commit run --all-files"
                   '';

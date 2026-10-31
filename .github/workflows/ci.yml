@@ -1,0 +1,219 @@
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  # `pre-commit run --all-files` re-runs every hook (clippy, rustfmt, nixfmt,
+  # statix, deadnix, tombi, typos, markdownlint, the `xtask-check` /
+  # `xtask-test` hooks once enabled, ...) over the whole tree, not just the
+  # files a local commit touched.
+  pre-commit:
+    name: pre-commit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # --- Install Nix via Determinate Systems ---
+      - name: Set up Determinate Nix
+        uses: DeterminateSystems/determinate-nix-action@d0c908e6cbe9f89f36ed8205a3ab6f092636916a # v3
+
+      - name: Use Determinate Cache
+        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+        with:
+          use-flakehub: false
+          use-gha-cache: false
+
+      - name: Cache cargo build output
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+
+      # --- Enter the flake's `ci` devShell (same behavior as direnv) ---
+      - name: Run pre-commit
+        run: |
+          nix develop .#ci --command bash -e -c '
+            set -euxo pipefail
+            pre-commit run --all-files
+          '
+
+  # `cargo xtask check` is clippy with `-D warnings` and `--all-features`;
+  # `check-default` is the same without `--all-features`, so a feature gate
+  # that only compiles under the default set cannot hide a warning.
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Determinate Nix
+        uses: DeterminateSystems/determinate-nix-action@d0c908e6cbe9f89f36ed8205a3ab6f092636916a # v3
+
+      - name: Use Determinate Cache
+        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+        with:
+          use-flakehub: false
+          use-gha-cache: false
+
+      - name: Cache cargo build output
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+
+      - name: cargo xtask check / check-default
+        run: |
+          nix develop .#ci --command bash -e -c '
+            set -euxo pipefail
+            cargo xtask check
+            cargo xtask check-default
+          '
+
+  # `cargo xtask test` runs nextest plus doc tests with `--all-features`;
+  # `test-default` is the same pair without it, mirroring the `check` /
+  # `check-default` split above.
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Determinate Nix
+        uses: DeterminateSystems/determinate-nix-action@d0c908e6cbe9f89f36ed8205a3ab6f092636916a # v3
+
+      - name: Use Determinate Cache
+        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+        with:
+          use-flakehub: false
+          use-gha-cache: false
+
+      - name: Cache cargo build output
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+
+      - name: cargo xtask test / test-default
+        run: |
+          nix develop .#ci --command bash -e -c '
+            set -euxo pipefail
+            cargo xtask test
+            cargo xtask test-default
+          '
+
+  # Dependency audit: blocks PRs on new RustSec advisories and on cargo-deny
+  # bans, licence, or source violations. The daily `security-audit.yml`
+  # workflow catches advisories published between PRs.
+  deny:
+    name: Dependency audit (cargo-deny)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Determinate Nix
+        uses: DeterminateSystems/determinate-nix-action@d0c908e6cbe9f89f36ed8205a3ab6f092636916a # v3
+
+      - name: Use Determinate Cache
+        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+        with:
+          use-flakehub: false
+          use-gha-cache: false
+
+      - name: Cache cargo build output
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+
+      - name: cargo xtask deny
+        run: |
+          nix develop .#ci --command bash -e -c '
+            set -euxo pipefail
+            cargo xtask deny
+          '
+
+  # Compiles every benchmark without running it, so a benchmark that bit-rots
+  # (e.g. drifts from the API it benchmarks) fails fast instead of only being
+  # noticed the next time someone runs `cargo bench` by hand.
+  bench-compile:
+    name: Bench compile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Determinate Nix
+        uses: DeterminateSystems/determinate-nix-action@d0c908e6cbe9f89f36ed8205a3ab6f092636916a # v3
+
+      - name: Use Determinate Cache
+        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+        with:
+          use-flakehub: false
+          use-gha-cache: false
+
+      - name: Cache cargo build output
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+
+      - name: cargo xtask bench-compile
+        run: |
+          nix develop .#ci --command bash -e -c '
+            set -euxo pipefail
+            cargo xtask bench-compile
+          '
+
+  ci-success:
+    name: CI Success
+    runs-on: ubuntu-latest
+    needs:
+      - pre-commit
+      - check
+      - test
+      - deny
+      - bench-compile
+    if: always()
+    steps:
+      - name: Verify all jobs succeeded
+        run: |
+          echo "pre-commit:    ${{ needs.pre-commit.result }}"
+          echo "check:         ${{ needs.check.result }}"
+          echo "test:          ${{ needs.test.result }}"
+          echo "deny:          ${{ needs.deny.result }}"
+          echo "bench-compile: ${{ needs.bench-compile.result }}"
+
+          if [[ "${{ needs.pre-commit.result }}" != "success" ]]; then
+            echo "pre-commit failed"
+            exit 1
+          fi
+
+          if [[ "${{ needs.check.result }}" != "success" ]]; then
+            echo "check failed"
+            exit 1
+          fi
+
+          if [[ "${{ needs.test.result }}" != "success" ]]; then
+            echo "test failed"
+            exit 1
+          fi
+
+          if [[ "${{ needs.deny.result }}" != "success" ]]; then
+            echo "deny failed"
+            exit 1
+          fi
+
+          if [[ "${{ needs.bench-compile.result }}" != "success" ]]; then
+            echo "bench-compile failed"
+            exit 1
+          fi
+
+          echo "All CI jobs succeeded"

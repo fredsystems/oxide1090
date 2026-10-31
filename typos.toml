@@ -1,0 +1,32 @@
+[files]
+extend-exclude = [
+  ".git/",     # Version control files
+  "target/",   # Build artifacts
+  ".direnv/",  # Nix dev shell cache (vendored nixpkgs sources)
+  "COPYING",   # Vendored upstream licence text, byte-for-byte from readsb
+  "Cargo.lock",
+  "flake.lock",
+  ".dictionary.txt"
+]
+ignore-hidden = false
+
+# Corrections take the form of a key/value pair. The key is the incorrect word
+# and the value is the correct word. If the key and value are the same, the
+# word is treated as always correct. If the value is an empty string, the word
+# is treated as always incorrect.
+
+[default]
+locale = "en"
+
+# Abbreviated git commit hashes (e.g. `6a8287d`) cited in plan documents.
+extend-ignore-re = [
+  "\\b[0-9a-f]{7,40}\\b"
+]
+
+# Match Whole Word - Case Sensitive
+[default.extend-identifiers]
+Wirth = "Wirth" # Matthias Wirth, readsb's upstream author (LICENSE notice)
+
+# Match Inside a Word - Case Insensitive
+[default.extend-words]
+flate = "flate" # DEFLATE / the `flate2` crate

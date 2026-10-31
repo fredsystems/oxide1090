@@ -66,7 +66,7 @@ a maintainer decision recorded here first.
 
 - Minimise external crates. Where only a small slice of a crate would be used, write an
   in-house stand-in crate instead (first instance: `oxide1090-conv` replacing `conv2`).
-- In-house instead of external: numeric conversions, error types (hand-written `Display` /
+- In-house instead of external: numeric conversions, timezones, error types (hand-written `Display` /
   `Error`, no `thiserror`), logging (matching readsb's stderr format, no `tracing`), xtask
   argument parsing (no `clap`), number formatting.
 - Accepted external crates: `rustix` (epoll, eventfd, termios, fs), `nusb` (USB, via
@@ -78,6 +78,19 @@ a maintainer decision recorded here first.
   exception is recorded in `agents.md` and `deny.toml` and is not precedent for others.
 - SoapySDR and SDRplay require C/C++ vendor libraries and are therefore out of scope unless the
   maintainer explicitly opts in later.
+
+### Output and logging
+
+- stdout program output (help/usage, `--raw`, `--show-only`, stats display) is a byte-exact
+  compatibility surface. stderr diagnostics are not: they keep readsb's wording for messages
+  operators and tooling rely on, but add log levels.
+- All output goes through the in-house `oxide1090-log` crate (no `println!`/`eprintln!`
+  anywhere, xtask included): leveled diagnostics with journald `<N>` priority prefixes,
+  category-gated debug output mirroring readsb's `--debug` letters, level selected by the
+  `OXIDE1090_LOG` environment variable (no new CLI flag), plus a separate unleveled stdout
+  channel.
+- Log timestamps use local time with the zone abbreviation, as readsb does, via the in-house
+  `oxide1090-tz` crate (TZif and POSIX TZ string parsing, honouring `TZ`).
 
 ### Lint policy
 

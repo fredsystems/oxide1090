@@ -41,7 +41,7 @@ message is identical to the C reference, at equal or better throughput.
   readsb's objects built by the flake).
 - Whether `Modes.fixDF` / `--aggressive` 2-bit correction tables are built eagerly or lazily.
 - Benchmark harness choice (`divan` vs `criterion`).
-- Outcome of spike 01.11 item 1 if any float formatting is involved.
+- Outcome of spike 01.14 item 1 if any float formatting is involved.
 
 ## C Reference Sources
 

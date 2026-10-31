@@ -16,7 +16,7 @@ from C readsb to oxide1090 and back without losing aircraft or traces.
   loads files the C reference writes.
 - `oxide1090-state` serialises `struct aircraft`, `stateChunk` scalars, `fourState`
   (`struct state` + `struct state_all`) byte-for-byte per the GCC x86_64 / aarch64 layouts
-  from spike 01.11, including the zeroed `zeroStart..zeroEnd` region and pointer fields
+  from spike 01.14, including the zeroed `zeroStart..zeroEnd` region and pointer fields
   written as zero.
 - Magic numbers, chunk headers (`compressed_len`, `uncompressed_len`), zstd framing,
   256-blob sharding by hash bucket stride, legacy non-`.zstl` read path, `rangeDirs.gz`.

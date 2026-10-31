@@ -18,14 +18,18 @@ No readsb functionality is ported in this task.
 - Subtasks run **strictly sequentially**, in number order, on one checkout. Each is executed
   by one IMPLEMENTATION sub-agent, reviewed by the orchestrator (CODE-REVIEW), and committed by
   the orchestrator as one conventional commit (`chore: 01.N -- ...` / `feat: 01.N -- ...`).
-- Commits before 01.3 cannot run the `cargo xtask pc` hook because xtask does not exist yet;
-  01.1 therefore wires the Rust pre-commit module with `enableXtask = false` and 01.3 flips
-  it to `true`.
+- The `cargo xtask pc` pre-commit hook cannot pass until xtask exists, typos/markdownlint are
+  configured (01.4), and the workspace has a library crate (doc tests error without one). 01.1
+  therefore wires the Rust pre-commit module with `enableXtask = false`, and **01.7** flips it
+  to `true` in the same commit that adds the first library crate.
+- Subtasks 01.8-01.10 (logging) were inserted during execution, after 01.3, at the
+  maintainer's request; the not-yet-started CI, reference, difftest, and spike subtasks were
+  renumbered 01.11-01.14 accordingly.
 - **Hard stops for the maintainer:**
   - After 01.1: the maintainer runs `direnv allow` (or `nix develop`) and confirms.
-  - Before 01.8's workflows can run: the maintainer creates the GitHub repository
+  - Before 01.11's workflows can run: the maintainer creates the GitHub repository
     `fredsystems/oxide1090` and adds the remote.
-- Spike 01.11 results are recorded in this document's completion notes, not in new files
+- Spike 01.14 results are recorded in this document's completion notes, not in new files
   (except the layout dumps, which are durable reference material).
 
 ## Cross-Cutting Decisions (fixed)
@@ -53,7 +57,7 @@ No readsb functionality is ported in this task.
 - `flake.nix` modelled on `~/GitHub/freminal/flake.nix`, keeping only:
   - Inputs: `precommit` (`github:FredSystems/pre-commit-checks`), `nixpkgs`
     (`nixos-unstable`), `rust-overlay` (follows nixpkgs). Do **not** add `readsb-src` yet
-    (01.9 does).
+    (01.12 does).
   - `systems = precommit.lib.supportedSystems` filtered to Linux systems only.
   - `checks.<system>.pre-commit-check` built exactly like freminal's: `mkBaseCheck` +
     `mkRustCheck { enableXtask = false; xtaskType = "pc"; }` + the inline `tombiHook`, merged
@@ -62,7 +66,7 @@ No readsb functionality is ported in this task.
     Toolchain from `pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml`.
     `ci` tools: the toolchain, `cargo-nextest`, `cargo-deny`, `cargo-machete`, `tombi`,
     `typos`, `markdownlint-cli2`, `pkg-config`, `zstd` (library + headers, for the approved
-    libzstd exception), `pahole` (from `dwarves`, for 01.11). `default` = `ci` tools plus
+    libzstd exception), `pahole` (from `dwarves`, for 01.14). `default` = `ci` tools plus
     `rust-analyzer` and `cargo-llvm-cov`. shellHook identical to freminal's (pre-commit hook
     install + `alias pre-commit="pre-commit run --all-files"`).
   - `formatter` output = `nixfmt`.
@@ -163,7 +167,7 @@ outside the lists above.
 ### 01.3 — xtask
 
 **Scope:** `xtask/Cargo.toml`, `xtask/src/**`, root `Cargo.toml` (`members` only),
-`flake.nix` (flip `enableXtask` to `true` only).
+`Cargo.lock`.
 
 **What:**
 
@@ -204,15 +208,16 @@ outside the lists above.
 - Unit tests: argument dispatch (every subcommand and alias resolves; unknown is rejected) and
   that `ci` expands to the documented sequence. Command plans are built as data
   (`Vec<Step>`) so they are testable without executing anything.
-- Add `"xtask"` to workspace `members`. In `flake.nix`, set `enableXtask = true`.
+- Add `"xtask"` to workspace `members`.
 
-**Verification:** `cargo xtask lint`, `cargo xtask test`, `cargo xtask machete` pass.
-`cargo xtask deny` is expected to fail until 01.4 adds `deny.toml`; record it.
+**Verification:** `cargo xtask check`, `cargo xtask fmt-check`, `cargo xtask machete` pass;
+the nextest half of `cargo xtask test` passes. Expected failures until later subtasks, to be
+recorded: `deny` (no `deny.toml` until 01.4), `typos` and `markdown` (no config until 01.4),
+the doc-test half of `test` (no library crate until 01.7).
 
 **Prohibitions:** no dependencies in xtask; no `#[allow]`; no subcommands beyond the table.
 
-**Stop:** report files, verification output. Orchestrator then asks the maintainer to
-re-enter the shell (the hook set changed).
+**Stop:** report files and verification output.
 
 ### 01.4 — Repository hygiene configuration
 
@@ -265,6 +270,10 @@ re-enter the shell (the hook set changed).
     linking except the approved libzstd exception; minimise external crates (prefer a small
     in-house crate when only a slice of a crate would be used; adding any external crate is a
     stop-and-ask); every lint exception is a scoped `#[expect(..., reason)]`.
+  - Every `.rs` file starts with the two-line header `// Copyright (C) <year> <author>` and
+    `// SPDX-License-Identifier: GPL-3.0-or-later` (ported files additionally carry the C
+    file's notices). Besides licensing, this keeps a file from starting with `#!`, which the
+    shebang pre-commit hook would misread.
   - When to stop, oxide1090 additions: do not infer what a Mode S / ADS-B field or a readsb
     behaviour "probably" does — read the C reference source at the parity commit or the
     spec; a differential test needs a tolerance to pass; a change would alter any byte of any
@@ -322,7 +331,8 @@ check only).
 
 ### 01.7 — `oxide1090-conv`
 
-**Scope:** `crates/oxide1090-conv/**`, root `Cargo.toml` (`members`).
+**Scope:** `crates/oxide1090-conv/**`, root `Cargo.toml` (`members`), `Cargo.lock`,
+`agents.md` (workspace table row), `flake.nix` (`enableXtask = true` only).
 
 **What:** the in-house replacement for `conv2`, covering exactly:
 
@@ -350,15 +360,123 @@ check only).
   criterion bench is **not** added in this subtask.
 - Header comment: GPL-3.0-or-later notice (new code, Fred Clausen).
 - Add `crates/oxide1090-conv` to `members`; add a row to the `agents.md` workspace table.
+- In `flake.nix`, set `enableXtask = true`: from this commit on, every commit runs
+  `cargo xtask pc`.
 
-**Verification:** `cargo xtask ci` passes (with 01.4's `deny.toml` present).
+**Verification:** `cargo xtask ci` passes; `pre-commit run --all-files` passes with the xtask
+hook enabled.
 
 **Prohibitions:** no dependencies; no conversions beyond those listed; no `as` outside the
 designated module.
 
+**Stop:** report files, test count, verification output. Orchestrator then asks the
+maintainer to re-enter the shell (the hook set changed).
+
+### 01.8 — `oxide1090-tz`
+
+**Scope:** `crates/oxide1090-tz/**`, root `Cargo.toml` (`members`), `Cargo.lock`, `agents.md`
+(workspace table row).
+
+**What:** pure-Rust local-time conversion so log timestamps can match readsb's
+`localtime_r` + `strftime("%Y-%m-%d %T")` + `%Z` output without `unsafe` or libc.
+
+- Zone source, resolved once at startup, matching glibc's precedence: `TZ` unset -> read
+  `/etc/localtime`; `TZ` = `:path` or an absolute path -> that TZif file; `TZ` = a name ->
+  `/usr/share/zoneinfo/<name>` (honour `TZDIR` if set); `TZ` = a POSIX TZ string (e.g.
+  `CET-1CEST,M3.5.0,M10.5.0/3`) -> parsed directly; empty `TZ` or unreadable/invalid data ->
+  UTC with abbreviation `UTC`.
+- TZif parser for versions 1, 2, 3 (use the 64-bit v2+ data block when present), including
+  the footer POSIX TZ string for instants after the last transition. Leap-second records are
+  parsed and ignored (glibc `localtime_r` ignores them for `right/` zones only via the data;
+  do not attempt leap-second adjustment).
+- POSIX TZ string parser: `std offset [dst [offset] [,start[/time],end[/time]]]`, with the
+  `Jn`, `n`, and `Mm.w.d` rule forms and quoted `<+03>`-style abbreviations.
+- API: `TimeZone::from_env() -> TimeZone` (never fails; falls back to UTC and records why),
+  `TimeZone::local(&self, unix_seconds: i64) -> LocalTime { year, month, day, hour, minute,
+  second, utc_offset_seconds, abbreviation: &str }`, and a civil-from-days helper. No
+  allocation in `local()`.
+- Errors: hand-written `TzError` enum with `Display` and `std::error::Error`.
+- Uses `oxide1090-conv` for every numeric conversion. No external dependencies.
+- Tests: TZif files written as byte fixtures in the test module for at least
+  `Europe/Berlin`, `America/New_York`, `Australia/Lord_Howe` (30-minute DST), `UTC`, and a
+  v1-only file; POSIX strings with each rule form; transitions at the exact second boundary
+  before and after; years far past the last transition (footer rule). A test, skipped when
+  `/usr/share/zoneinfo` is absent, compares against the system zoneinfo for a sample of
+  zones. A differential test against glibc is out of scope (no `unsafe`, no C).
+
+**Verification:** `cargo xtask ci` passes.
+
+**Prohibitions:** no dependencies beyond `oxide1090-conv`; no `unsafe`; no reading of the
+zone on every call.
+
 **Stop:** report files, test count, verification output.
 
-### 01.8 — CI workflows
+### 01.9 — `oxide1090-log`
+
+**Scope:** `crates/oxide1090-log/**`, root `Cargo.toml` (`members`), `Cargo.lock`,
+`agents.md` (workspace table row, plus the logging rule in Non-Negotiables).
+
+**What:** the workspace's only output path. Two channels:
+
+- **Diagnostic log (stderr).**
+  - Levels `Error`, `Warn`, `Info`, `Debug`, `Trace`; macros `error!`, `warn!`, `info!`,
+    `debug!`, `trace!` taking `format_args!`-style arguments. A disabled message costs one
+    relaxed atomic load; arguments are not formatted.
+  - Debug categories: a `Category` enum whose variants mirror readsb's `--debug` letters
+    (`MODES_DEBUG_*` in `readsb.h` at the parity commit; read it, one variant per letter,
+    named after the C constant) plus a `DevelDebug` group for `--devel` debug toggles added
+    later. `debug!(Category::X, ...)` emits only when that category bit is enabled, regardless
+    of level. Categories are an atomic bitmask set once at startup.
+  - Level selection: `OXIDE1090_LOG` environment variable (`error|warn|info|debug|trace`,
+    case-insensitive), default `info`. Invalid value: fall back to `info` and emit one
+    `warn!` naming the bad value.
+  - Line format: `<N>` journald priority prefix (`<3>` error, `<4>` warn, `<6>` info,
+    `<7>` debug and trace), then, when the call site asks for it (the `_ts` macro variants,
+    mirroring readsb's `log_with_timestamp`), the timestamp
+    `[YYYY-MM-DD HH:MM:SS.mmm ZONE]` plus one space, in local time via `oxide1090-tz`, then the message.
+    The time source is injectable (a `Clock` trait) so tests are deterministic.
+  - Each line is formatted into a stack buffer (spill to heap only beyond 1 KiB) and written
+    to stderr with a single `write_all` under a lock, so lines from different threads never
+    interleave. Write errors are swallowed (logging must never fail the program).
+  - `RateLimited` helper: a call-site static that emits at most once per configurable
+    interval and reports how many messages were suppressed.
+- **Program output (stdout).** `out::write(bytes)`, `out::line(format_args!)`,
+  `out::flush()` for byte-exact program output (help text, `--raw`, `--show-only`, stats
+  display). Not leveled, never prefixed. Buffered with an explicit flush.
+- All `print_stdout` / `print_stderr` lint exceptions live in one private module with a
+  module-level `#![expect(..., reason = "...")]`. No other crate in the workspace may print.
+- Tests: format of every level and the timestamp variant with a fixed clock and fixed zone;
+  disabled levels and categories do not evaluate arguments (use a side-effecting argument);
+  concurrent writers produce whole lines only (write into an injectable sink); rate limiter
+  counts suppressed messages; `OXIDE1090_LOG` parsing.
+- `agents.md`: add the rule "No `println!`/`eprintln!`/`print!`/`eprint!` anywhere; use
+  `oxide1090-log`. stdout is a byte-exact compatibility surface; stderr is not."
+
+**Verification:** `cargo xtask ci` passes.
+
+**Prohibitions:** no external dependencies; no global allocator assumptions; no CLI flag for
+log level.
+
+**Stop:** report files, test count, verification output.
+
+### 01.10 — Move xtask onto `oxide1090-log`
+
+**Scope:** `xtask/**`, `Cargo.lock`.
+
+**What:** delete `xtask/src/report.rs`; route every message through `oxide1090-log`
+(`info!` for echoed command lines, `error!` for failures, `out::line` for `--help` usage).
+xtask sets its level to `Info` at startup unless `OXIDE1090_LOG` overrides. Behaviour and
+exit codes unchanged; existing tests still pass, plus one asserting `--help` output goes to
+the stdout channel.
+
+**Verification:** `cargo xtask ci` passes; `cargo xtask --help` and an unknown subcommand
+behave as before.
+
+**Prohibitions:** no subcommand or command-plan changes.
+
+**Stop:** report files and verification output.
+
+### 01.11 — CI workflows
 
 **Scope:** `.github/workflows/ci.yml`, `.github/workflows/security-audit.yml`.
 
@@ -386,7 +504,7 @@ flake-update workflows.
 
 **Stop:** report files and verification output.
 
-### 01.9 — C readsb reference build
+### 01.12 — C readsb reference build
 
 **Scope:** `flake.nix`, `flake.lock`.
 
@@ -411,7 +529,7 @@ nix lints clean.
 **Stop:** report files and verification output. Orchestrator asks the maintainer to
 re-enter the shell (env var added).
 
-### 01.10 — `oxide1090-difftest` skeleton
+### 01.13 — `oxide1090-difftest` skeleton
 
 **Scope:** `crates/oxide1090-difftest/**`, root `Cargo.toml` (`members`), `agents.md`
 (workspace table row).
@@ -440,7 +558,7 @@ re-enter the shell (env var added).
 
 **Stop:** report files, test results, verification output.
 
-### 01.11 — Spikes (feeds Tasks 03, 08, 09)
+### 01.14 — Spikes (feeds Tasks 03, 08, 09)
 
 **Scope:** scratch work only in `/tmp/opencode/oxide1090-spikes/`; the only repository
 writes are `Documents/reference/c_layouts/*.txt`.
@@ -452,7 +570,7 @@ writes are `Documents/reference/c_layouts/*.txt`.
    -0.0, very large and very small magnitudes) using readsb's formats: `%.0f`, `%.1f`,
    `%.2f`, `%.3f`, `%.6f`, `%.8f`, `%.9g` and the Rust `{:.N}` equivalents. Report
    whether outputs are identical and characterise every mismatch.
-2. **C struct layouts.** Run `pahole` on `result/bin/readsb` (from 01.9) and save the output
+2. **C struct layouts.** Run `pahole` on `result/bin/readsb` (from 01.12) and save the output
    for `struct aircraft`, `struct binCraft`, `struct state`, `struct state_all`,
    `struct stateChunk`, `struct fourState`, `struct heatEntry`, `struct distCoords` to
    `Documents/reference/c_layouts/<struct>.txt` on x86_64. Note anything ABI-dependent that

@@ -21,7 +21,7 @@ identical input on a deterministic replay, is byte-identical to the C reference.
 - `oxide1090-json` and `oxide1090-fmt` are introduced here with the minimum needed to emit
   byte-exact `aircraft.json` (`sprintAircraftObject`); the remaining JSON files are Task 08.
 - The `struct aircraft` field set is designed with Task 09 (bidirectional state
-  compatibility) in mind, using the layouts captured in spike 01.11.
+  compatibility) in mind, using the layouts captured in spike 01.14.
 
 ## Scope Summary
 
@@ -33,7 +33,7 @@ identical input on a deterministic replay, is byte-identical to the C reference.
 ## Decide at Activation
 
 - In-memory representation of `struct aircraft` (Rust-native with explicit serialisation to
-  the C layout, versus a layout-compatible struct) — informed by spike 01.11 and Task 09.
+  the C layout, versus a layout-compatible struct) — informed by spike 01.14 and Task 09.
 - How to make `now`-dependent fields deterministic in comparisons (replay clock).
 
 ## C Reference Sources

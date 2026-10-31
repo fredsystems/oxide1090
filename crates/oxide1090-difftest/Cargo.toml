@@ -1,0 +1,12 @@
+[package]
+name = "oxide1090-difftest"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "C-versus-Rust differential test harness: runs a binary, captures its output, and compares runs byte-exactly"
+
+[lints]
+workspace = true

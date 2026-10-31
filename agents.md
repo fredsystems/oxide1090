@@ -56,12 +56,13 @@ agent must read before executing a task.
 Only crates that exist right now. Each task that adds a first-party crate adds a row to this
 table in the same commit.
 
-| Crate            | Purpose                                                                                                        |
-| ---------------- | -------------------------------------------------------------------------------------------------------------- |
-| `xtask`          | No external dependencies; logs via `oxide1090-log` (not production code).                                      |
-| `oxide1090-conv` | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`.             |
-| `oxide1090-tz`   | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.                          |
-| `oxide1090-log`  | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel. |
+| Crate                | Purpose                                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `xtask`              | No external dependencies; logs via `oxide1090-log` (not production code).                                                                   |
+| `oxide1090-conv`     | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`.                                          |
+| `oxide1090-tz`       | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.                                                       |
+| `oxide1090-log`      | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel.                              |
+| `oxide1090-difftest` | C-versus-Rust differential test harness: runs a binary, captures its exit status/stdout/stderr/workdir, and compares two runs byte-exactly. |
 
 ### Architecture, in one paragraph
 
@@ -104,7 +105,9 @@ These are always-on. The expanded forms live in skills, but the headlines:
 - **No `println!` / `eprintln!` / `print!` / `eprint!` anywhere.** All output goes through
   `oxide1090-log` (from Task 01.9): leveled diagnostics on stderr and a separate, unleveled
   stdout channel. stdout is a byte-exact compatibility surface; stderr is not, but keeps
-  readsb's wording for messages operators and tooling rely on.
+  readsb's wording for messages operators and tooling rely on. Enforced by the print lints plus `disallowed-methods` on
+  `std::io::stdout`/`std::io::stderr` (`clippy.toml`). Test code may print (for example a
+  visible skip message), per `allow-print-in-tests`.
 - **Errors must be explicit, typed, and structured.** No `anyhow` anywhere, xtask
   included. Error variants are hand-written (`Display` +
   `std::error::Error`, no `thiserror`) and encode what went wrong, not what to do.
@@ -184,6 +187,14 @@ Quick reference for what exists today:
   (`OXIDE1090_LOG`, no CLI flag); plus `out::write`/`out::line`/`out::flush`, the separate,
   unleveled, byte-exact stdout channel. A non-global `Logger` type backs the one global
   instance the macros route through, so tests inject a capture sink and a fixed clock/zone.
+- **`oxide1090-difftest`** -- std-only harness for comparing the C readsb reference against
+  oxide1090 (or the reference against itself): `Reference::from_env()` resolves
+  `OXIDE1090_READSB_REFERENCE`; `run(binary, &Invocation)` spawns a child with its stdin,
+  stdout, and stderr handled on dedicated threads (so a full pipe cannot deadlock the
+  harness) and a polled timeout, returning a `Capture` (exit status, stdout, stderr, and a
+  snapshot of every file under the invocation's working directory); `compare`/`compare_with`
+  report the first byte-exact difference, with a `Normalise` hook for later tasks to strip a
+  known, acceptable difference (a timestamp, a PID) before comparing.
 
 ---
 

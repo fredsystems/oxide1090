@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/oxide1090-conv", "crates/oxide1090-log", "crates/oxide1090-tz", "xtask"]
+members = ["crates/oxide1090-conv", "crates/oxide1090-difftest", "crates/oxide1090-log", "crates/oxide1090-tz", "xtask"]
 
 [workspace.package]
 version = "0.1.0"

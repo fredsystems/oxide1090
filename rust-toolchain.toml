@@ -1,0 +1,6 @@
+# `rust-analyzer` is deliberately not a component here: the default dev
+# shell pulls it from nixpkgs instead (see flake.nix's `devOnlyTools`), so
+# one rust-overlay toolchain download serves every shell and CI job.
+[toolchain]
+channel = "1.99.1"
+components = ["clippy", "rustfmt", "rust-src"]

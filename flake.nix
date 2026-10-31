@@ -48,7 +48,7 @@
             baseModule = precommit.lib.mkBaseCheck { inherit system extraExcludes; };
             rustModule = precommit.lib.mkRustCheck {
               inherit system extraExcludes;
-              enableXtask = false;
+              enableXtask = true;
               xtaskType = "pc";
             };
 

@@ -56,9 +56,10 @@ agent must read before executing a task.
 Only crates that exist right now. Each task that adds a first-party crate adds a row to this
 table in the same commit.
 
-| Crate   | Purpose                                                        |
-| ------- | -------------------------------------------------------------- |
-| `xtask` | Zero-dependency build/CI orchestration (not production code).  |
+| Crate            | Purpose                                                                                            |
+| ---------------- | -------------------------------------------------------------------------------------------------- |
+| `xtask`          | Zero-dependency build/CI orchestration (not production code).                                      |
+| `oxide1090-conv` | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`. |
 
 ### Architecture, in one paragraph
 
@@ -162,6 +163,12 @@ Quick reference for what exists today:
   `std::process::Command`; no production code). Subcommands: `build`, `check`,
   `check-default`, `fmt-check`, `fmt`, `typos`, `markdown`, `lint`, `test`, `test-default`,
   `deny`, `machete`, `bench-compile`, `pc`, `ci`.
+- **`oxide1090-conv`** -- zero-dependency crate replacing `conv2`: `ValueFrom`/`ValueInto`
+  for checked, lossless-or-error conversion between primitive integer types (and the handful
+  of integer -> float pairs that are exact); `ApproxFrom`/`ApproxInto` for scheme-selected
+  rounding between floats and integers (and `f64 -> f32`); `ConvUtil` for inline
+  `x.value_as::<T>()` / `x.approx_as::<T>()` / `x.approx_as_by::<T, Scheme>()` chaining. Houses
+  the workspace's one sanctioned `as`-cast site (see `oxide1090-numeric-conversions`).
 
 ---
 

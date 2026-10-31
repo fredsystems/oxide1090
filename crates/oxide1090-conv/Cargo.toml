@@ -1,0 +1,12 @@
+[package]
+name = "oxide1090-conv"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Checked and explicit numeric conversions for oxide1090 (in-house replacement for conv2)"
+
+[lints]
+workspace = true

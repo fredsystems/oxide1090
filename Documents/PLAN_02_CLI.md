@@ -1038,3 +1038,20 @@ networked `cargo xtask ci` run is owed before the merge.
 
 - `OptionKey`'s docs no longer link to the private module; `cargo doc -p oxide1090-cli
   --no-deps` is warning-free.
+
+### 02.12
+
+- `crates/oxide1090/tests/difftest_cli.rs` (with modules under `tests/difftest_cli/`):
+  24 tests comparing 624 cases between the `oxide1090` binary and the C reference.
+  - Each case uses the same argv0 on both sides, the deterministic environment, and
+    `LogTimestamps` and `VersionLine`, and compares exit status, stdout, stderr and files.
+  - Covered: help/usage/version (with the argv0 matrix), every getopt diagnostic,
+    permutation (also under `POSIXLY_CORRECT`), every `parse_opt` error, `--uuid-file`, the
+    no-input exit, `--snip` over four fixtures at five levels, and `--structs` (first line
+    only).
+- 0 mismatches.
+- Exclusions, each commented: any list that parses and selects an input (C would start its
+  runtime), and any viewadsb list that parses (C would connect).
+- The known gap has its own test, `compat_gap_c_segfaults_after_write_json_globe_index`: C
+  dies with SIGSEGV, while oxide1090 exits 1 with identical output.
+- Tests: 696 workspace tests.

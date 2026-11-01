@@ -7,6 +7,7 @@ name = "oxide1090"
 version = "0.1.0"
 dependencies = [
  "oxide1090-cli",
+ "oxide1090-difftest",
  "oxide1090-log",
 ]
 

@@ -672,3 +672,20 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
   byte-identical to the C dump (about 6,061 lines).
 - Table build (release): `OneBit` 5.3 µs; `TwoBit` 55.5 ms (C: about 165 ms).
 - Tests: 279 workspace tests.
+
+### 03.4
+
+- `oxide1090-icao-filter`: `IcaoFilter::{new, add, test, expire}` and
+  `Membership::{Present, Absent}`, with C's two-generation open-addressed tables, probe
+  sequence, `addrHash`, and grow/shrink thresholds reproduced. `addr_hash` is checked
+  against C known-answer vectors.
+- C oddities reproduced and documented:
+  - `test(0xFFFF_FFFF)` is always `Present`, because the empty marker equals the address;
+  - `add(0xFFFF_FFFF)` stores nothing but bumps `occupied`, until a resize recounts;
+  - an `expire` shrink keeps the active generation and drops the older one.
+- C's "ICAO hash table full" and size-change messages go through `oxide1090-log` (`error!`,
+  `warn!`) with C's wording. The crate therefore depends on `oxide1090-log` as well as
+  `oxide1090-conv`.
+- `agents.md`'s crate table was re-padded for the wider row (MD060).
+- Tests: 25 crate tests, including a randomised run against a two-generation model;
+  workspace 304.

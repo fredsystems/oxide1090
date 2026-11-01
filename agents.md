@@ -69,6 +69,16 @@ table in the same commit.
 | `oxide1090`          | The `oxide1090` binary (`readsb` drop-in; `viewadsb` personality from `argv[0]`): `main` up to `configAfterParse`, `--snip`, `--structs`.   |
 | `oxide1090-bits`     | Mode S bit-field extraction (`getbit`/`getbits`, const-generic and runtime), ME/MB field and message-length helpers.                        |
 | `oxide1090-crc`      | Mode S CRC: byte-table checksum, eager 1-/2-bit syndrome tables, `diagnose`, and bit-error repair.                                          |
+| Crate                   | Purpose                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `xtask`                 | No external dependencies; logs via `oxide1090-log` (not production code).                                                                   |
+| `oxide1090-conv`        | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`.                                          |
+| `oxide1090-tz`          | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.                                                       |
+| `oxide1090-log`         | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel.                              |
+| `oxide1090-difftest`    | Differential harness: runs a binary (argv0, deterministic `Environment`), compares runs byte-exactly (normalisers), finds oracle `Harness`. |
+| `oxide1090-bits`        | Mode S bit-field extraction (`getbit`/`getbits`, const-generic and runtime), ME/MB field and message-length helpers.                        |
+| `oxide1090-crc`         | Mode S CRC: byte-table checksum, eager 1-/2-bit syndrome tables, `diagnose`, and bit-error repair.                                          |
+| `oxide1090-icao-filter` | Two-generation ICAO address hash filter (`add`/`test`/`expire`), table-for-table with readsb's `icao_filter.c`.                             |
 
 ### Architecture, in one paragraph
 
@@ -262,6 +272,14 @@ Quick reference for what exists today:
   else the `ErrorInfo` (`errors`, `bit: [i8; 2]`); `fix_bit_errors` applies it. The tables are
   exposed read-only (`short_table`/`long_table`) and checked against C's `crc_dump`. No decode
   policy (which DFs accept a fix is Task 03.8).
+- **`oxide1090-icao-filter`** -- depends on `oxide1090-conv` and `oxide1090-log`: the port of
+  readsb's `icao_filter.c` plus the private `addrHash`. `IcaoFilter::new()` / `add(u32)` /
+  `test(u32) -> Membership` / `expire()` keep two linear-probe `u32` tables of `2^8`..`2^20`
+  buckets, growing on `add` past a third full and shrinking on `expire` under a ninth full,
+  with C's probe order and generation semantics, so an address stays `Present` for one to two
+  `expire` calls. C quirks kept: `0xFFFF_FFFF` (the empty marker) always tests `Present` and
+  counts toward occupancy without being stored; a resize drops the previous generation. No
+  clock, no locking.
 
 ---
 

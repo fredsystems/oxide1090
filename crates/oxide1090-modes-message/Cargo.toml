@@ -1,0 +1,12 @@
+[package]
+name = "oxide1090-modes-message"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "The decoded Mode S message (readsb's struct modesMessage), its C enums, and the AIS charset"
+
+[lints]
+workspace = true

@@ -80,6 +80,18 @@ table in the same commit.
 | `oxide1090-crc`         | Mode S CRC: byte-table checksum, eager 1-/2-bit syndrome tables, `diagnose`, and bit-error repair.                                          |
 | `oxide1090-icao-filter` | Two-generation ICAO address hash filter (`add`/`test`/`expire`), table-for-table with readsb's `icao_filter.c`.                             |
 | `oxide1090-modeac`      | Mode A/C: const Mode A to Mode C altitude tables (`mode_a_to_mode_c`/`mode_c_to_mode_a`), Mode A index packing, squawk conversion.          |
+| Crate                     | Purpose                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `xtask`                   | No external dependencies; logs via `oxide1090-log` (not production code).                                                                   |
+| `oxide1090-conv`          | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`.                                          |
+| `oxide1090-tz`            | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.                                                       |
+| `oxide1090-log`           | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel.                              |
+| `oxide1090-difftest`      | Differential harness: runs a binary (argv0, deterministic `Environment`), compares runs byte-exactly (normalisers), finds oracle `Harness`. |
+| `oxide1090-bits`          | Mode S bit-field extraction (`getbit`/`getbits`, const-generic and runtime), ME/MB field and message-length helpers.                        |
+| `oxide1090-crc`           | Mode S CRC: byte-table checksum, eager 1-/2-bit syndrome tables, `diagnose`, and bit-error repair.                                          |
+| `oxide1090-icao-filter`   | Two-generation ICAO address hash filter (`add`/`test`/`expire`), table-for-table with readsb's `icao_filter.c`.                             |
+| `oxide1090-modeac`        | Mode A/C: const Mode A to Mode C altitude tables (`mode_a_to_mode_c`/`mode_c_to_mode_a`), Mode A index packing, squawk conversion.          |
+| `oxide1090-modes-message` | The decoded `ModesMessage` (readsb `struct modesMessage`), its C enums with `as_c`, `NavModes`, and `AIS_CHARSET`.                          |
 
 ### Architecture, in one paragraph
 
@@ -290,6 +302,16 @@ Quick reference for what exists today:
   anything outside -12..=1267. 1280 Mode A codes are valid. Also `mode_a_to_index` /
   `index_to_mode_a`, `squawk_hex_to_dec` / `squawk_dec_to_hex`. No `decodeModeAMessage` (that is
   Task 03.9).
+- **`oxide1090-modes-message`** -- no dependencies: the decoded-message vocabulary of the decode
+  layer, from `readsb.h` and `ais_charset.c`. `ModesMessage` has one public field per leaf of
+  `struct modesMessage` (188, C order, C member names in `snake_case`, C-exact types; the three
+  pointer members are omitted as runtime links owned by later stages), with nested `GroundSpeed`,
+  `Accuracy`, `OpStatus`, and `Nav`. Its `Default` is the zeroed struct `netGetMM` returns, so
+  `addrtype` is `AddrType::AdsbIcao` (0), not `Unknown`. The C enums (`DataSource`, `AddrType`,
+  `AltitudeUnit`, `AirGround`, `SilType`, `CprType`, `HeadingType`, `CommBFormat`, `Emergency`,
+  `NavAltitudeSource`, `TrackAngle`, and `DecodeResult` for `decodeModesMessage`'s 0/-1/-2) keep
+  their C discriminants and expose `as_c()`; `NavModes(u8)` is the flag set. `int8_t` members
+  stay `i8`; C `bool`s and one-bit bitfields are `bool`. Data only: no decode logic.
 
 ---
 

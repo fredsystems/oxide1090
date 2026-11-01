@@ -27,6 +27,7 @@ extend-ignore-re = [
 [default.extend-identifiers]
 Wirth = "Wirth" # Matthias Wirth, readsb's upstream author (LICENSE notice)
 ND = "ND"       # a `struct modesMessage` field (readsb.h), dumped by the C harnesses
+nd = "nd"       # the same field in Rust snake_case (`ModesMessage::nd`)
 
 # Match Inside a Word - Case Insensitive
 [default.extend-words]

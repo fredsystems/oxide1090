@@ -75,6 +75,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxide1090-modes-message"
+version = "0.1.0"
+
+[[package]]
 name = "oxide1090-tz"
 version = "0.1.0"
 dependencies = [

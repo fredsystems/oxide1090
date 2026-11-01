@@ -1195,3 +1195,24 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
 - `tests/c_decode.rs`: 1,612,201 frames, 0 mismatches. Tests: workspace 1,152.
 - The implementer ran `git stash` / `git stash pop` against instructions while measuring the
   pre-fix counts; the stash list is empty and only the two in-scope files changed.
+
+### 03.15
+
+- `COMPAT_COVERAGE.md` gains a Decoding section (65 rows in seven tables: DFs, frame-level
+  decode including CRC modes and the ICAO filter, ES type codes and DF18 CFs, Comm-B
+  registers, Mode A/C, CPR, and decode-adjacent pieces not ported). 60 rows are `Verified`
+  with test names and counts; the Mode C-to-A table is `Implemented` (no decode path reaches
+  it, and its evidence is the C table dump); four rows are `Not started` with owners.
+- `COMPAT_GAPS.md`:
+  - GAP-010: zero-filled callsign tail. C copies all 16 bytes into `struct aircraft`, so it
+    also matters for Tasks 06 and 09.
+  - GAP-011: `displayModesMessage` not ported.
+  - GAP-012: `checkAcasRaValid` not ported.
+  - GAP-013: DF24 build option. C still decodes DF24-31; only scoring and the demodulator
+    exclude them.
+  - GAP-014: the ICAO filter seed is `BADDR`. With `--show-only X`, C accepts frames from X
+    at once. Owner 05.
+  - GAP-015: aarch64 CPR expectations not yet run.
+  - GAP-016: `geomag`.
+  - Three UB rows: `mode_ac.c:91`, and `cpr.c:345` / `cpr.c:362` (relative decode). The
+    global CPR casts cannot leave the `int` range, so they are not UB rows.

@@ -32,6 +32,10 @@
 //! What each option does to the [`Config`] is [`parse_opt`], readsb's `parse_opt`: it is handed to
 //! [`argp_parse`] as the handler.
 //!
+//! The whole command line is [`parse_command_line`] (readsb's `parseCommandLine`: personality, the
+//! parse, and the lines printed around it), followed by [`after_parse`] (`configAfterParse`: the
+//! derived values, the checks, and the one exit it can take).
+//!
 //! # Examples
 //!
 //! ```
@@ -45,19 +49,23 @@
 //! assert!(usage.starts_with(b"Usage: oxide1090-viewadsb [--lat=<lat>] [--lon=<lon>]\n"));
 //! ```
 
+mod after_parse;
 mod argp;
 mod config;
 mod console;
+mod gain;
 mod getopt;
 mod handlers;
 mod help;
 mod host;
 mod key;
+mod parse_command_line;
 mod personality;
 mod table;
 mod usage;
 mod version;
 
+pub use after_parse::{AfterParse, after_parse};
 pub use argp::{ArgpOutcome, HandlerResult, argp_parse};
 pub use config::{
     ApiConfig, BeastConfig, Config, CrcFixMode, DebugConfig, DecodeConfig, DeviceConfig,
@@ -70,6 +78,7 @@ pub use handlers::parse_opt;
 pub use help::render_help;
 pub use host::{HostLimits, RlimitNofile};
 pub use key::OptionKey;
+pub use parse_command_line::{CommandLine, ParseEnv, PosixlyCorrect, parse_command_line};
 pub use personality::Personality;
 pub use table::{OptionRow, READSB_OPTIONS, RowFlags, VIEWADSB_OPTIONS, argp_maxlen};
 pub use usage::render_usage;

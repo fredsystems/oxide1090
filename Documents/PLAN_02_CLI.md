@@ -964,3 +964,22 @@ networked `cargo xtask ci` run is owed before the merge.
   - a neighbouring test message corrected.
 - Differential: 4,645 vectors, 0 mismatches; two deliberate breaks were each caught.
   Tests: 567 workspace tests.
+
+### 02.10
+
+- `parse_command_line` (`CommandLine::{Parsed, Exit, Snip}`, with
+  `ParseEnv { posixly_correct }`), `after_parse` (`AfterParse::{Run, Exit}`), and
+  `parse_gain_opt`.
+- All 20 `configAfterParse` steps are ported in C order. The viewadsb default connector is
+  built by running the real `--net-connector` handler on `127.0.0.1,30005,beast_in`. C's
+  `int` overflows wrap (`traceLastMax` rounding, `flush_size * 2`, `trackExpireMax`).
+- The `__arm__`-only (32-bit) block is skipped, since the targets are x86_64 and aarch64.
+- `parse_gain_opt` includes the RTL-SDR `auto` branch and the `!gainArg` branch, which the
+  default build cannot reach from the command line. Their unit tests are derived from the C
+  source and not yet checked against C (no gain harness); this is owed with the RTL-SDR
+  backend (Task 11).
+- The C segfault (02.8) is wider than first recorded: `readsb --write-json-globe-index` alone
+  crashes on the `No networking ...` exit path too. It stays a recorded gap.
+- Differential (full `configAfterParse` stage): 4,798 vectors comparing exit status, the full
+  dump, and all of stderr (after `LogTimestamps` and `VersionLine`), with 0 mismatches. Six
+  deliberate breaks were each caught. Tests: 653 workspace tests.

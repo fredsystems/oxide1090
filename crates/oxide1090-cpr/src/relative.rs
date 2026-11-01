@@ -23,7 +23,9 @@
 //! The local decode of `cpr.c`: `decodeCPRrelative`, which resolves a single
 //! message against a reference position.
 
-use crate::arith::{CPR_SCALE, c_int, c_trunc, mod_double};
+use oxide1090_cparse::c_double_to_i32_trunc;
+
+use crate::arith::{CPR_SCALE, c_int, mod_double};
 use crate::types::{CprError, CprKind, CprParity};
 use crate::zone::dlon;
 
@@ -41,9 +43,11 @@ use crate::zone::dlon;
 ///
 /// Every comparison with a NaN is false, so as in C a NaN reference position
 /// does not trip the checks it would be expected to. A NaN reference longitude
-/// is accepted and decodes to the cell `i32::MIN` zones away (see
-/// `c_trunc`). A NaN reference latitude is rejected. Callers pass real
-/// positions.
+/// is accepted, and its cell index is C's undefined `(int) NaN`, which is
+/// target-dependent (see [`oxide1090_cparse::c_double_to_i32_trunc`]): on
+/// `x86_64` it decodes to the cell `i32::MIN` zones away, on `aarch64` to
+/// cell 0.
+/// A NaN reference latitude is rejected. Callers pass real positions.
 ///
 /// # Errors
 ///
@@ -84,7 +88,7 @@ pub fn decode_cpr_relative(
     };
 
     // Compute the Latitude Index "j"
-    let j = c_trunc(
+    let j = c_double_to_i32_trunc(
         (reflat / air_dlat).floor()
             + (0.5 + mod_double(reflat, air_dlat) / air_dlat - fractional_lat).floor(),
     );
@@ -107,7 +111,7 @@ pub fn decode_cpr_relative(
 
     // Compute the Longitude Index "m"
     let air_dlon = dlon(rlat, parity, kind);
-    let m = c_trunc(
+    let m = c_double_to_i32_trunc(
         (reflon / air_dlon).floor()
             + (0.5 + mod_double(reflon, air_dlon) / air_dlon - fractional_lon).floor(),
     );

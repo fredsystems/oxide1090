@@ -481,7 +481,8 @@ fn relative_retry_vectors() {
 #[test]
 fn non_finite_references_behave_as_c() {
     // NaN longitude: every comparison is false, so the check passes, and the
-    // cell index is the x86-64 out-of-range conversion, `i32::MIN`.
+    // cell index is C's undefined `(int) NaN`: `i32::MIN` on x86-64, 0 on
+    // aarch64.
     let (lat, lon) = decode_cpr_relative(
         0.0,
         f64::NAN,
@@ -492,12 +493,45 @@ fn non_finite_references_behave_as_c() {
     )
     .expect("C returns 0");
     assert_eq!(lat.to_bits(), (-2.795_654_296_875_f64).to_bits());
+    #[cfg(target_arch = "x86_64")]
     assert_eq!(lon.to_bits(), (-13_103_290_052.334_562_f64).to_bits());
-    // NaN or infinite latitude is out of range.
+    #[cfg(target_arch = "aarch64")]
+    assert_eq!(lon.to_bits(), 3.258_656_647_245_762_5_f64.to_bits());
+    // NaN or infinite latitude is out of range on x86-64, where the latitude
+    // index is `i32::MIN`.
+    #[cfg(target_arch = "x86_64")]
     for reflat in [f64::NAN, f64::INFINITY] {
         assert_eq!(
             decode_cpr_relative(
                 reflat,
+                0.0,
+                70_000,
+                70_000,
+                CprParity::Even,
+                CprKind::Airborne
+            ),
+            Err(CprError::Retry)
+        );
+    }
+    // On aarch64 `(int) NaN` is 0, so a NaN latitude passes every comparison
+    // (they are all false) and decodes with latitude index 0; an infinite
+    // one is still more than half a cell from the result.
+    #[cfg(target_arch = "aarch64")]
+    {
+        let (lat, lon) = decode_cpr_relative(
+            f64::NAN,
+            0.0,
+            70_000,
+            70_000,
+            CprParity::Even,
+            CprKind::Airborne,
+        )
+        .expect("C returns 0");
+        assert_eq!(lat.to_bits(), 3.204_345_703_125_f64.to_bits());
+        assert_eq!(lon.to_bits(), (-2.843_038_268_008_474_5_f64).to_bits());
+        assert_eq!(
+            decode_cpr_relative(
+                f64::INFINITY,
                 0.0,
                 70_000,
                 70_000,

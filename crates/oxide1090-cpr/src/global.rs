@@ -23,7 +23,9 @@
 //! The global decodes of `cpr.c`: `decodeCPRairborne` and `decodeCPRsurface`,
 //! which resolve a position from an even and an odd message together.
 
-use crate::arith::{CPR_SCALE, c_int, c_trunc, mod_int};
+use oxide1090_cparse::c_double_to_i32_trunc;
+
+use crate::arith::{CPR_SCALE, c_int, mod_int};
 use crate::types::{CprError, CprKind, CprParity};
 use crate::zone::{dlon, n, nl};
 
@@ -53,7 +55,7 @@ fn candidates(
     let lon1 = f64::from(c_int(odd_lon));
 
     // Compute the Latitude Index "j"
-    let j = c_trunc(((59.0 * lat0 - 60.0 * lat1) / CPR_SCALE + 0.5).floor());
+    let j = c_double_to_i32_trunc(((59.0 * lat0 - 60.0 * lat1) / CPR_SCALE + 0.5).floor());
     let rlat0 = dlat0 * (f64::from(mod_int(j, 60)) + lat0 / CPR_SCALE);
     let rlat1 = dlat1 * (f64::from(mod_int(j, 59)) + lat1 / CPR_SCALE);
     Candidates {
@@ -85,7 +87,7 @@ fn longitude(c: &Candidates, latest: CprParity, kind: CprKind) -> Result<(f64, f
     };
     let zones = nl(rlat);
     let ni = n(rlat, latest);
-    let m = c_trunc(
+    let m = c_double_to_i32_trunc(
         (((c.lon0 * f64::from(zones - 1)) - (c.lon1 * f64::from(zones))) / CPR_SCALE + 0.5).floor(),
     );
     let rlon = dlon(rlat, latest, kind) * (f64::from(mod_int(m, ni)) + own_lon / CPR_SCALE);

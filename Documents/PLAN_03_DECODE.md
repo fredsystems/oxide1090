@@ -1144,3 +1144,13 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
   build (1.92 against 2.25 ns per latitude on record latitudes), so no follow-up. The order
   flips with `target-cpu=native`.
 - Found a pre-existing generator bug (DF16 frames meant as DF17), recorded as cleanup 03.21.
+
+### 03.17
+
+- `oxide1090-cpr` now uses `oxide1090_cparse::c_double_to_i32_trunc` (a new dependency);
+  the private x86_64-only `c_trunc` is gone. `oxide1090-conv` moved to dev-dependencies (used
+  only by the sweep test and the bench).
+- The x86_64 pins are unchanged. The aarch64 expectations for NaN/infinite references were
+  derived by hand from cparse's documented behaviour and are not yet run (no aarch64 host),
+  so they are owed with the first aarch64 CI run. The 1,000,000-case sweep stays at 0
+  mismatches.

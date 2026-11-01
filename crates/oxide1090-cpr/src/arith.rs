@@ -21,9 +21,9 @@
 // All rights reserved. (BSD-style terms, as in readsb's cpr.c.)
 
 //! The integer and floating-point helpers of `cpr.c`: the always-positive
-//! modulo operations and C's conversions between `int` and `double`.
-
-use oxide1090_conv::{ApproxFrom, RoundToZero};
+//! modulo operations and C's wrap of a field into `int`. C's `(int)` of a
+//! `double` is `oxide1090_cparse::c_double_to_i32_trunc`, which reproduces
+//! the target's result for NaN and out-of-range values.
 
 /// The CPR field range: latitude and longitude are 17 bits, so a field divided
 /// by this is a fraction of a cell (C's literal `131072`).
@@ -53,20 +53,9 @@ pub(crate) fn mod_double(a: f64, b: f64) -> f64 {
     if res < 0.0 { res + b } else { res }
 }
 
-/// C's `(int) x` for a value that was already passed through `floor`.
-///
-/// Out of range or NaN is undefined behaviour in C. It is unreachable for any
-/// real reference position: a result that needs it is rejected by the checks
-/// that follow either way. This returns `i32::MIN`, the value x86-64's
-/// `cvttsd2si` produces for every such input, so the port matches the
-/// reference binary there.
-pub(crate) fn c_trunc(x: f64) -> i32 {
-    <i32 as ApproxFrom<f64, RoundToZero>>::approx_from(x).unwrap_or(i32::MIN)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{c_int, c_trunc, mod_double, mod_int};
+    use super::{c_int, mod_double, mod_int};
 
     #[test]
     fn mod_int_is_never_negative() {
@@ -87,18 +76,6 @@ mod tests {
         assert_eq!(mod_double(-6.0, 6.0).to_bits(), (-0.0_f64).to_bits());
         assert!(mod_double(f64::INFINITY, 6.0).is_nan());
         assert_eq!(mod_double(3.0, f64::INFINITY).to_bits(), 3.0_f64.to_bits());
-    }
-
-    #[test]
-    fn c_trunc_truncates_and_saturates_to_the_x86_value() {
-        assert_eq!(c_trunc(2.0), 2);
-        assert_eq!(c_trunc(-3.0), -3);
-        assert_eq!(c_trunc(-2.9), -2);
-        assert_eq!(c_trunc(f64::from(i32::MAX)), i32::MAX);
-        assert_eq!(c_trunc(f64::from(i32::MIN)), i32::MIN);
-        assert_eq!(c_trunc(2_147_483_648.0), i32::MIN);
-        assert_eq!(c_trunc(f64::NAN), i32::MIN);
-        assert_eq!(c_trunc(f64::INFINITY), i32::MIN);
     }
 
     #[test]

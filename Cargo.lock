@@ -346,6 +346,7 @@ version = "0.1.0"
 dependencies = [
  "criterion",
  "oxide1090-conv",
+ "oxide1090-cparse",
  "oxide1090-difftest",
 ]
 

@@ -68,7 +68,12 @@
 //! optional SDR backends) have no variant: the task that adds a backend adds
 //! them.
 
-/// One command-line option key. See the [module documentation](self).
+/// One command-line option key.
+///
+/// One variant per `Opt*` constant of `readsb.h`'s option enum that has a row
+/// in a default-build option table, in the same order and without the `Opt`
+/// prefix. The numeric values of the C constants are never observable, so they
+/// are not reproduced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OptionKey {
     /// The `--device-type` option (readsb `OptDeviceType`).

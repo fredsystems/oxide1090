@@ -1033,3 +1033,8 @@ networked `cargo xtask ci` run is owed before the merge.
   checked again from `set_level`, so a level applied by `init_from_env` after construction
   still surfaces it. `TZ=UTC` without zoneinfo now matches the reference's stderr shape; with
   `OXIDE1090_LOG=debug` the reason is still printed.
+
+### 02.16
+
+- `OptionKey`'s docs no longer link to the private module; `cargo doc -p oxide1090-cli
+  --no-deps` is warning-free.

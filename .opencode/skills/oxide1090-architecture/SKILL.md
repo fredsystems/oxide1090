@@ -1,13 +1,13 @@
 ---
 name: oxide1090-architecture
-description: Use ONLY when working in the oxide1090 repository AND making a crate dependency change, thread-model change, or adding/moving a protocol codec crate. Defines the allowed crate layering (foundations -> decode -> signal/protocol codecs -> reactor/net/track -> outputs -> the readsb binary), the readsb-mirroring thread model, the no-I/O rule for protocol codec crates, and the stop conditions for upward dependencies.
+description: Use ONLY when working in the oxide1090 repository AND making a crate dependency change, thread-model change, or adding/moving a protocol codec crate. Defines the allowed crate layering (foundations -> decode -> signal/protocol codecs -> reactor/net/track -> outputs -> the oxide1090 binary), the readsb-mirroring thread model, the no-I/O rule for protocol codec crates, and the stop conditions for upward dependencies.
 ---
 
 # oxide1090: crate layering and thread model
 
 oxide1090 is built as small, single-concern crates (prefix `oxide1090-`), one
-virtual-manifest workspace, feeding one binary (`readsb`, with `viewadsb` as a
-dispatched personality). This skill is the architecture contract between
+virtual-manifest workspace, feeding one binary (`oxide1090`, with the `viewadsb` personality dispatched
+from `argv[0]`). This skill is the architecture contract between
 tasks: it exists so that a crate added in one task never has to be
 restructured by a later one because it reached upward.
 
@@ -29,7 +29,7 @@ stubs, not current code.
 Dependencies point only downward, never upward:
 
 ```text
-the readsb binary (oxide1090)
+the oxide1090 binary
         ^
 outputs: oxide1090-bincraft, oxide1090-stats, oxide1090-globe,
          oxide1090-state, oxide1090-api
@@ -125,7 +125,7 @@ re-encoding: Task 07's `sbs_out` variants live in `oxide1090-proto-sbs`, its
 
 ### The binary
 
-The `oxide1090` binary crate assembles every layer into `readsb`, dispatching
+The `oxide1090` binary crate assembles every layer into the `oxide1090` binary, dispatching
 `viewadsb` behaviour from `argv[0]` (Task 02). It is the only crate allowed
 to depend on the full graph; no library crate may depend on the binary crate.
 

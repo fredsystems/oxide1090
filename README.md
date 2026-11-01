@@ -1,7 +1,7 @@
 # oxide1090
 
 oxide1090 is a drop-in Rust replacement for [readsb](https://github.com/wiedehopf/readsb), the
-ADS-B / Mode S decoder: same binary name, same command-line flags, same network protocols, same
+ADS-B / Mode S decoder: same command-line flags, same network protocols, same
 files on disk, and the same persistent-state format, targeting parity with readsb commit
 `6a8287d7ad275fd3663918c74e6a7c2765b06a7e`.
 

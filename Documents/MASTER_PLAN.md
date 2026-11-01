@@ -3,10 +3,10 @@
 ## Overview
 
 oxide1090 is a Rust rewrite of [readsb](https://github.com/wiedehopf/readsb), the
-ADS-B / Mode S decoder. It is a **drop-in replacement**: same binary name (`readsb`, plus the
-`viewadsb` argv[0] personality), same command-line flags, same network protocols, same files on
-disk, and the same persistent-state format, so a host can switch between C readsb and oxide1090
-in either direction without losing data. It must be as fast or faster than C readsb.
+ADS-B / Mode S decoder. It is a **drop-in replacement**: same command-line flags (with the
+`viewadsb` argv[0] personality), same network protocols, same files on disk, and the same
+persistent-state format, so a host can switch between C readsb and oxide1090 in either
+direction without losing data. It must be as fast or faster than C readsb.
 
 Agents executing any task MUST read this document first. All tasks are governed by `agents.md`
 and the skills it lists.
@@ -36,7 +36,12 @@ a maintainer decision recorded here first.
 
 ### Compatibility bar
 
-- Binary is named `readsb`; `viewadsb` is a symlink to it, dispatched on argv[0].
+- The binary is named `oxide1090`, so it can be installed alongside C readsb. The `viewadsb`
+  personality is selected, as in C, when `argv[0]` contains `viewadsb` (the shipped viewer
+  name is `oxide1090-viewadsb`). Output is byte-identical to C when invoked under the same
+  `argv[0]`; strings C hard-codes (`readsb version: ...`, `readsb starting up.`, `check readsb
+  --usage ...`) are reproduced verbatim. `readsb`/`viewadsb` symlinks are a per-installer
+  packaging option (Task 12).
 - All command-line options (129 in a default build) are accepted with identical semantics,
   including GNU `getopt_long` unambiguous-prefix matching, per-option repeat behaviour,
   order-dependent device options, the `--devel=` and `--debug=` sub-grammars, and

@@ -42,10 +42,11 @@ precedence for that session.
 ## Project Overview
 
 oxide1090 is a Rust rewrite of [readsb](https://github.com/wiedehopf/readsb), the ADS-B /
-Mode S decoder. It is a **drop-in replacement**: same binary name (`readsb`, plus the
-`viewadsb` argv[0] personality), same command-line flags, same network protocols, same files
-on disk, and the same persistent-state format, so a host can switch between C readsb and
-oxide1090 in either direction without losing data. The parity baseline is readsb commit
+Mode S decoder. It is a **drop-in replacement**: same command-line flags (with the `viewadsb`
+argv[0] personality), same network protocols, same files on disk, and the same
+persistent-state format, so a host can switch between C readsb and oxide1090 in either
+direction without losing data. The binary is named `oxide1090` so it can be installed
+alongside C readsb. The parity baseline is readsb commit
 `6a8287d7ad275fd3663918c74e6a7c2765b06a7e` (v3.16.20); every task targets that commit, and the
 C reference, built by the flake, is the oracle for all differential tests. Full rationale and
 the durable decisions behind these constraints live in `Documents/MASTER_PLAN.md`, which every

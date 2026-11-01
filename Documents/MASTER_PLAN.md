@@ -127,25 +127,27 @@ a maintainer decision recorded here first.
 
 ## Task Summary
 
-| #   | Task                                 | Plan Document                      | Status  | Dependencies |
-| --- | ------------------------------------ | ---------------------------------- | ------- | ------------ |
-| 01  | Foundation                           | `PLAN_01_FOUNDATION.md`            | Complete | none        |
-| 02  | Command-line parity                  | `PLAN_02_CLI.md`                   | Stub    | 01           |
-| 03  | Decoding core                        | `PLAN_03_DECODE.md`                | Stub    | 01           |
-| 04  | Signal path (ifile)                  | `PLAN_04_SIGNAL.md`                | Stub    | 02, 03       |
-| 05  | Event loop and stream protocols      | `PLAN_05_NET.md`                   | Stub    | 02, 03       |
-| 06  | Tracking and aircraft database       | `PLAN_06_TRACK.md`                 | Stub    | 03, 05       |
-| 07  | Tracking-dependent network outputs   | `PLAN_07_NET_OUTPUTS.md`           | Stub    | 05, 06       |
-| 08  | File outputs                         | `PLAN_08_FILE_OUTPUTS.md`          | Stub    | 06           |
-| 09  | Persistent state                     | `PLAN_09_STATE.md`                 | Stub    | 06, 08       |
-| 10  | HTTP API                             | `PLAN_10_API.md`                   | Stub    | 06, 08       |
-| 11  | Hardware: RTL-SDR and Beast serial   | `PLAN_11_HARDWARE.md`              | Stub    | 04, 05       |
-| 12  | Packaging and side-by-side soak      | `PLAN_12_PACKAGING.md`             | Stub    | 01-11        |
+| #   | Task                                 | Plan Document                      | Status        | Dependencies |
+| --- | ------------------------------------ | ---------------------------------- | ------------- | ------------ |
+| 01  | Foundation                           | `PLAN_01_FOUNDATION.md`            | Complete      | none         |
+| 02  | Command-line parity                  | `PLAN_02_CLI.md`                   | Planned       | 01           |
+| 03  | Decoding core                        | `PLAN_03_DECODE.md`                | Planned       | 01, 02       |
+| 04  | Signal path (ifile)                  | `PLAN_04_SIGNAL.md`                | Stub          | 02, 03       |
+| 05  | Event loop and stream protocols      | `PLAN_05_NET.md`                   | Stub          | 02, 03       |
+| 06  | Tracking and aircraft database       | `PLAN_06_TRACK.md`                 | Stub          | 03, 05       |
+| 07  | Tracking-dependent network outputs   | `PLAN_07_NET_OUTPUTS.md`           | Stub          | 05, 06       |
+| 08  | File outputs                         | `PLAN_08_FILE_OUTPUTS.md`          | Stub          | 06           |
+| 09  | Persistent state                     | `PLAN_09_STATE.md`                 | Stub          | 06, 08       |
+| 10  | HTTP API                             | `PLAN_10_API.md`                   | Stub          | 06, 08       |
+| 11  | Hardware: RTL-SDR and Beast serial   | `PLAN_11_HARDWARE.md`              | Stub          | 04, 05       |
+| 12  | Packaging and side-by-side soak      | `PLAN_12_PACKAGING.md`             | Stub          | 01-11        |
 
 ## Dependency Details
 
-- **02 and 03 depend only on 01** and touch disjoint crates; they are eligible to run
-  concurrently, merging 02 before 03.
+- **02 and 03 touch disjoint crates** and run concurrently, merging 02 before 03. Task 03
+  depends on Task 02 only for 02.1 (difftest `argv0`/environment/normalisers/harness
+  locator) and 02.2 (the `readsb-harness` C oracle package): `task-03/decode` forks from
+  `task-02/cli` at the 02.2 commit.
 - **04 needs 02** because ifile replay is driven through the real CLI, and **03** for decoding.
 - **05 needs 03** to decode network input. It covers only outputs that do not consult aircraft
   state (`beast_out`, `raw_out`), so it has no dependency on tracking.
@@ -171,6 +173,6 @@ Allocated a task number only when scheduled. Listing here implies no order.
 
 ## Completion Tracking
 
-| Task | Started | Completed | Notes |
-| ---- | ------- | --------- | ----- |
+| Task | Started    | Completed  | Notes                                                                             |
+| ---- | ---------- | ---------- | --------------------------------------------------------------------------------- |
 | 01   | 2026-10-31 | 2026-10-31 | 15 subtasks; merged locally into `main` (no remote yet, CI not yet run on GitHub) |

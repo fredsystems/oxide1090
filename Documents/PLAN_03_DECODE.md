@@ -2,49 +2,623 @@
 
 ## Status
 
-`Stub`. Depends on: 01.
+`Planned`. Depends on: 01, 02 (02.1 and 02.2 only; see Execution Model).
 
 ## Goal
 
-Port the Mode S / ADS-B decoding core so that, for every frame in the corpus, the decoded
+Port the Mode S / ADS-B decoding core so that, for every frame in the test corpus, the decoded
 message is identical to the C reference, at equal or better throughput.
 
 ## Durable Decisions
 
-- One crate per concern: `oxide1090-bits` (bit-field extraction equivalent to `getbits` /
-  `getbit`, fixed `[u8; 14]` buffers, no allocation), `oxide1090-crc` (CRC-24 and the
-  syndrome error-correction tables), `oxide1090-cpr`, `oxide1090-modeac`, `oxide1090-modes`
-  (`decodeModesMessage` and the extended squitter decoders), `oxide1090-commb` (score-all
-  BDS inference), `oxide1090-icao-filter`, plus `oxide1090-time` if decode needs the clock.
+- One crate per concern:
+  - `oxide1090-bits` (bit-field extraction equivalent to `getbits`/`getbit`, fixed-size
+    arrays, no allocation);
+  - `oxide1090-crc` (CRC-24 and the syndrome error-correction tables);
+  - `oxide1090-cpr`, `oxide1090-modeac`, `oxide1090-modes` (`decodeModesMessage` and the
+    extended squitter decoders), `oxide1090-commb` (score-all BDS inference), and
+    `oxide1090-icao-filter`;
+  - plus `oxide1090-modes-message` (added at activation, below). `oxide1090-time` is not
+    needed: decode reads no clock.
 - The CRC error tables are ported algorithm-for-algorithm (`prepareSubtable`,
   `flagCollisions`, ordering) and verified by dumping both tables and comparing them.
 - CPR is ported from `cpr.c`, including the reasonableness checks in relative decoding and
   the O(1) surface quadrant selection. `sdre-rust-adsb-parser`'s NL table and airborne global
   decode may be reused after verification; its surface algorithm may not.
-- `sdre-rust-adsb-parser` is a reference and test-vector source only; no deku, no per-message
-  allocation, no tokio in the decode path.
+- `sdre-rust-adsb-parser` is a reference and test-vector source only. No deku, no
+  per-message allocation, and no tokio in the decode path.
 - Hot paths get benchmarks compared against the C reference on identical input; regression
   threshold per `performance-benchmarks`.
 
-## Scope Summary
+## Activation Decisions (2026-10-31)
 
-- The crates above, with `cprtests.c` vectors and the `sdre-rust-adsb-parser` vectors as unit
-  tests.
-- A test-only way to observe decoded messages from both implementations (decide below).
-- Creation of `fredsystems/oxide1090-corpus` with the maintainer's captures, if not created
-  by an earlier task.
+Resolved during activation from READ-ONLY audits of `mode_s.c`, `mode_s.h`, `crc.c`,
+`cpr.c`, `cprtests.c`, `comm_b.c`, `mode_ac.c`, `icao_filter.c`, `fasthash.c`, `geomag.c`,
+`ais_charset.c`, and `readsb.h` at the parity commit, with C experiments.
 
-## Decide at Activation
+- **How the C side exposes decoded messages: C harness programs** in `harness/`, built by
+  02.2's `readsb-harness` package. Adding a `.c` file adds a program; `flake.nix` does not
+  change.
+  - `decode_dump.c` calls the real `decodeModesMessage`/`scoreModesMessage` from
+    `libreadsb.a` and prints **every** leaf field of `struct modesMessage`, with floats and
+    doubles as `%a`. In the audit prototype, 50 runs were byte-identical. Its
+    `displayModesMessage` mode matched the reference binary's stdout over Beast/TCP, except
+    for wall-clock lines.
+  - `crc_dump.c`, `cpr_sweep.c`, and `commb_dump.c` cover the leaf crates.
+  - The reference binary's own `displayModesMessage` output is not used as the oracle: it
+    prints tracking-derived values and low-precision floats and omits fields.
+    `displayModesMessage` itself is ported with tracking (Task 06).
+- **Decode is a pure function** of the frame bytes, the per-frame metadata (`remote`,
+  `timestamp`), a small decode configuration, the CRC tables, and the ICAO filter (owned,
+  mutable). It reads no aircraft table, receiver state, or clock. Its one stats side effect
+  (`stats_current.cpr_filtered`) becomes a `DecodeStats` the caller passes in. Test inputs are
+  therefore **ordered sequences** with explicit `icao`/`expire` directives, not flat frame
+  lists.
+- **Crate graph.** Within the decode layer, leaves depend on foundations only:
+  - `bits`, `crc`, `icao-filter`, `modeac`, and `cpr` are the leaves;
+  - `modes-message` depends on foundations;
+  - `commb` depends on `bits`, `modes-message`, and `log`;
+  - `modes` depends on all of them except `cpr`.
+  The `oxide1090-architecture` skill records this DAG.
+- **`oxide1090-modes-message` owns `ModesMessage`** and every enum it uses (address type,
+  data source, altitude unit, heading type, CPR type, nav modes, SIL type, emergency, Comm-B
+  format, decode result), plus the AIS charset. Both `modes` and `commb` write the message, so
+  without this crate `commb` and `modes` would form a cycle.
+- **CRC tables are built eagerly**, once, into an immutable `CrcTables`. They cost about
+  7 µs for one-bit correction and about 0.17 s for `--aggressive` (two-bit), which C also
+  pays at startup. Lazy building would add a branch to the hot diagnose path or stall the
+  first message. The two-bit short table is built too, although it never changes behaviour,
+  so the table comparison covers it.
+- **The decode layer has its own `ErrorCorrection { Off, OneBit, TwoBit }`**, since decode
+  cannot depend on `oxide1090-cli`. The binary maps `CrcFixMode` onto it when the decode path
+  is wired (Task 04/05).
+- **Floating point matches C type for type.** Every C `float` is `f32` and every `double` is
+  `f64`, with identical operation order and narrowing points. Replacing Comm-B's float locals
+  with double changes stored values; the audit measured this.
+  - `sqrtf`/`sqrt` are IEEE-exact.
+  - `atan2f`, `tan`, `pow`, and `exp` use Rust std's `f32::atan2`/`f64::tan`/`powf`/`exp`.
+    On `*-linux-gnu`, these call the same glibc libm the reference links (same nixpkgs). This
+    is std's existing libc linkage, not a new C library (confirmed by the maintainer at
+    sign-off).
+  - CPR uses only `floor`, `fmod`, and `fabs`, which are exact. Rust never contracts to FMA,
+    and the reference is built `-std=c11` (no contraction).
+- **ICAO filter hash.** The filter ports `addrHash` (from `aircraft.h`) privately for probe
+  fidelity. The filter's observable semantics are exact membership plus the
+  count-based resize thresholds. `fasthash64`/`fasthash32` are deferred to the task that
+  needs `receiverId` (05/06).
+- **Out of scope, with owners:**
+  - `geomag.c` goes to Task 06 (tracking-only: magnetic-to-true heading);
+  - `checkAcasRaValid` goes to Task 06 (it is called only from tracking and JSON);
+  - `displayModesMessage` and the `*_to_string` tables go to Task 06/07;
+  - `DF24` stays off (`ENABLE_DF24` is unset in the reference).
+- **C indeterminate memory is not behaviour.** `callsign[9..15]` after a BDS 2,0 decode is
+  uninitialised stack in C. The Rust port zero-fills it, and the harness dumps `callsign` up
+  to its first NUL, capped at 8 characters. Short frames are zero-padded on both sides, as
+  `netGetMM` does.
+- **Corpus.** `fredsystems/oxide1090-corpus` is not created by this task. Inputs are:
+  - a deterministic synthetic generator (03.11);
+  - the 16 `sdre-rust-adsb-parser` raw frames and its Beast byte arrays, used as inputs only;
+  - its three CPR pairs and NL boundary values, plus the `cprtests.c` vectors;
+  - a maintainer-supplied Beast capture of at most 600 KB under
+    `crates/oxide1090-modes/tests/fixtures/`, taken during busy traffic. It is not a blocker:
+    if it has not arrived when 03.11 runs, 03.11 proceeds without it and a numbered
+    follow-up subtask adds it before 03.14.
+  The corpus repository is created with Task 04 (IQ recordings).
+- **Benchmark harness:** `criterion` 0.8.2 (maintainer decision at sign-off; as freminal
+  uses), a workspace dev-dependency only. C counterparts are `harness/bench_*.c` programs
+  timing the same inputs, built with readsb's `-O2` CFLAGS.
+- **Spike 01.14 float formatting** is not involved: decode formats nothing (the one
+  `debug_callsign` stderr line is integer and character output).
 
-- How the C reference exposes decoded messages for comparison (candidates: `--debug` output
-  modes, a Beast-in to raw-out round trip, or a small C test harness linked against
-  readsb's objects built by the flake).
-- Whether `Modes.fixDF` / `--aggressive` 2-bit correction tables are built eagerly or lazily.
-- Benchmark harness choice (`divan` vs `criterion`).
-- Outcome of spike 01.14 item 1 if any float formatting is involved.
+## Execution Model
+
+- Branch `task-03/decode`, in a worktree at `../oxide1090-task03`, forked from `task-02/cli`
+  at the 02.2 commit. Task 02 continues concurrently in its own worktree, with one
+  implementation sub-agent per worktree at a time.
+- Subtasks run strictly in number order within Task 03. The orchestrator reviews each and
+  commits it as `feat: 03.N -- ...` through the pre-commit hooks.
+- **Files Task 03 never edits:** `flake.nix`, `flake.lock`, `.envrc`, `harness/Makefile`,
+  `crates/oxide1090-difftest/**`, `crates/oxide1090-log/**`, `crates/oxide1090-conv/**`, and
+  every Task 02 crate. Needing a change there is a stop, then re-sequencing.
+- **New harness `.c` files:** before a subtask's verification can see a new file, the
+  orchestrator runs `git add --intent-to-add` on it, because Nix flakes see only tracked files.
+- **Merge:** Task 03 may merge only after Task 02 is `Complete`. Then:
+  1. rebase `task-03/decode` onto `main`, resolving the expected mechanical conflicts in
+     `Cargo.toml`, `Cargo.lock`, `agents.md`, the architecture skill, and `MASTER_PLAN.md`;
+  2. run `cargo xtask ci`;
+  3. do 03.15 (the COMPAT docs exist only after the rebase);
+  4. do 03.16;
+  5. `git merge --ff-only` on `main`.
+
+## Subtasks
+
+### 03.1 — Decode-side C harness programs
+
+**Scope:** `harness/decode_dump.c`, `harness/crc_dump.c`, `harness/cpr_sweep.c`,
+`harness/commb_dump.c`, `harness/README.md` (append program entries).
+
+**What:** C programs, each defining its own `struct _Modes Modes` plus the stubs the archive
+needs (`setExit`, `printACASInfoShort`), reading stdin and writing stdout.
+
+- **`decode_dump`:** stdin is lines; `#` starts a comment.
+  - Directives: `!nfix <0|1|2>` (first line only; then `crcInit` and `modesChecksumInit`),
+    `!fixdf <0|1>`, `!decode_all <0|1>`, `!verbatim <0|1>`, `!ingest <0|1>`,
+    `!garbage <0|1>`, `!remote <0|1>`, `!timestamp <u64>`, `!icao <hex>`
+    (`icaoFilterAdd`), and `!expire` (`icaoFilterExpire`).
+  - A frame line is `<hex>` of 2, 7, or 14 bytes. The harness zeroes a `struct modesMessage`,
+    copies the bytes zero-padded to 14, sets `msgbits`, `remote`, and `timestamp`, and runs
+    `scoreModesMessage` then `decodeModesMessage`.
+  - It prints a block: `frame <hex>`, `score <n>`, `result <n>`, then every leaf field as
+    `name=value` in `struct modesMessage` declaration order (floats and doubles `%a`,
+    `callsign` as described above), then `cpr_filtered=<n>`, then a blank line.
+  - A 2-byte line is a Mode A/C value, decoded with `decodeModeAMessage`.
+- **`crc_dump`:** for `nfix` 1 and 2, prints the CRC byte table, the single-bit syndromes,
+  and both error tables as `%06x errors bit0 bit1` lines (unused bit `-1`; `padding` never
+  printed), each section headed. This is the audit's `dump_crc.c`, rewritten against
+  `crc.h`'s API where possible. Where it is not, it unity-includes `crc.c`.
+- **`cpr_sweep`:** lines `airborne <a> <b> <c> <d> <fflag>`, `surface <reflat> <reflon> ...`,
+  `relative <reflat> <reflon> <cprlat> <cprlon> <fflag> <surface>`, with doubles in `%a`.
+  For each it prints `rc lat lon` (`%a`).
+- **`commb_dump`:** lines `<MB hex 7 bytes> <DR> <correctedbits> <baro_alt_valid> <baro_alt>
+  <baro_alt_unit>`. For each it prints the format plus every field `decodeCommB` stores
+  (`%a`), and the score of each BDS candidate.
+- `harness/README.md`: one entry per program (I/O contract).
+
+**Verification:**
+
+- `nix build .#readsb-harness`;
+- run each program on a small hand-written input and read the output;
+- `decode_dump` on `8D4840D6202CC371C32CE0576098` prints `callsign` `KLM1023`;
+- `crc_dump` section sizes are 51/107 entries (one-bit) and 1326/3831 (two-bit);
+- `pre-commit run --all-files`.
+
+**Prohibitions:** no Rust; no changes to `harness/Makefile` or existing harness files beyond
+the README append; no readsb source patches.
+
+**Stop:** report files and literal sample outputs.
+
+### 03.2 — `oxide1090-bits`
+
+**Scope:** `crates/oxide1090-bits/**`, root `Cargo.toml` (`members`,
+`[workspace.dependencies]`), `Cargo.lock`, `agents.md` (row + paragraph), the architecture
+skill (decode-layer DAG paragraph; `bits` under Foundations).
+
+**What:**
+
+- `pub fn getbit<const BIT: u32, const N: usize>(data: &[u8; N]) -> u8` and
+  `pub fn getbits<const FIRST: u32, const LAST: u32, const N: usize>(data: &[u8; N]) -> u32`.
+  Bit numbers are 1-based and MSB-first, as in mode_s.h:44-113. The C `assert`s become
+  `const { assert!(...) }` checks that fail at compile time (`1 <= FIRST <= LAST`,
+  `LAST - FIRST < 32`, `LAST <= 8 * N`).
+- Runtime variants for computed positions: `getbit_at(data, bit) -> Result<u8, BitRangeError>`
+  and `getbits_at(data, first, last) -> Result<u32, BitRangeError>`.
+- `pub fn me_field(msg: &[u8; 14]) -> &[u8; 7]` and `mb_field` (the same bytes 4..11, via
+  `split_first_chunk`/`first_chunk`), plus `modes_message_len_by_type(df: u32) -> u32`.
+- No indexing (use `get`, chunk APIs, and `u8 -> usize` lookups on fixed arrays).
+- Tests: exhaustive `getbits` over every (first, last) pair for random frames, against a
+  naive bit-loop reference implementation in the test; compile-fail is documented, not tested.
+
+**Verification:** `direnv exec <worktree> cargo xtask ci`.
+
+**Prohibitions:** no decode logic; no external crates.
+
+**Stop:** report files, test count, and verification output.
+
+### 03.3 — `oxide1090-crc`
+
+**Scope:** `crates/oxide1090-crc/**`, root `Cargo.toml`, `Cargo.lock`, `agents.md`, the
+architecture skill (decode layer list).
+
+**What:**
+
+- Port crc.c:
+  - `pub fn modes_checksum(msg: &[u8; 14], bits: MessageBits) -> u32`, with
+    `enum MessageBits { Short = 56, Long = 112 }` (crc.c:67-82);
+  - `pub struct ErrorInfo { pub syndrome: u32, pub errors: u8, pub bit: [i8; 2] }` and
+    `pub static NO_ERRORS: ErrorInfo`;
+  - `pub struct CrcTables` with `CrcTables::new(ErrorCorrection)`, built eagerly with
+    `prepareSubtable`, the sort, the duplicate drop, and `flagCollisions` ported
+    algorithm-for-algorithm, including iteration order;
+  - `CrcTables::diagnose(&self, syndrome, bits) -> Option<&ErrorInfo>` (binary search over
+    unique sorted syndromes; `NO_ERRORS` for 0; `None` for `Off`);
+  - `pub fn fix_bit_errors(msg: &mut [u8; 14], info: &ErrorInfo)`.
+- `pub enum ErrorCorrection { Off, OneBit, TwoBit }`.
+- The byte table is a `const` computed by a `const fn`.
+- Tests:
+  - known checksums;
+  - every single-bit error on random valid frames is diagnosed and fixed;
+  - a differential test (`tests/c_tables.rs`) renders both modes in `crc_dump`'s exact format
+    and byte-compares against `crc_dump`, skipping when `OXIDE1090_READSB_HARNESS` is unset.
+
+**Verification:** `direnv exec <worktree> cargo xtask ci`.
+
+**Prohibitions:** no decode policy (DF-specific acceptance is 03.8); no lazy building.
+
+**Stop:** report files, test count, table build times (`OneBit`, `TwoBit`), and verification
+output.
+
+### 03.4 — `oxide1090-icao-filter`
+
+**Scope:** `crates/oxide1090-icao-filter/**`, root `Cargo.toml`, `Cargo.lock`, `agents.md`,
+the architecture skill.
+
+**What:**
+
+- Port icao_filter.c:
+  - two open-addressed, linear-probe `u32` tables (`a` and `b`), each `2^bits` buckets, with
+    bits in 8..=20;
+  - the empty marker `0xFFFF_FFFF`;
+  - `add` writes the active table and grows one bit when `occupied > buckets / 3`, copying
+    only the active table;
+  - `test` checks `a`, then `b`;
+  - `expire` shrinks one bit when `occupied < buckets / 9`, then clears the inactive table and
+    swaps.
+- `addrHash` (aircraft.h:6-29) is ported as a private function.
+- API: `IcaoFilter::new()`, `add(u32)`, `test(u32) -> Membership` (`enum Membership
+  { Present, Absent }`), and `expire()`.
+- Tests: grow and shrink thresholds; the 60-120 s two-generation lifetime expressed in
+  `expire` calls; membership across a resize (an inactive-generation entry is dropped);
+  `0xFFFFFFFF`-adjacent addresses. The differential coverage is via `decode_dump` sequences
+  in 03.11.
+
+**Verification:** `direnv exec <worktree> cargo xtask ci`.
+
+**Prohibitions:** no clock; no locking (single-threaded owner).
+
+**Stop:** report files, test count, and verification output.
+
+### 03.5 — `oxide1090-modeac`
+
+**Scope:** `crates/oxide1090-modeac/**`, root `Cargo.toml`, `Cargo.lock`, `agents.md`, the
+architecture skill.
+
+**What:**
+
+- Port mode_ac.c and the Mode A helpers from track.h:
+  - `internal_mode_a_to_mode_c`;
+  - `mode_a_to_mode_c(u32) -> Option<i32>` (table lookup through `mode_a_to_index`);
+  - `mode_c_to_mode_a(i32) -> u32`;
+  - `mode_a_to_index`, `index_to_mode_a`, and `squawk_hex_to_dec`.
+- The 4096-entry tables are `const`, built by `const fn` at compile time.
+- Tests:
+  - exhaustive `internal_mode_a_to_mode_c` over all 4096 codes against the audit dump
+    (`modeac_dump.txt`), committed as `tests/fixtures/modeac_tables.txt`;
+  - 1280 valid entries;
+  - modeC range -12..=1267.
+
+**Verification:** `direnv exec <worktree> cargo xtask ci`.
+
+**Prohibitions:** no `decodeModeAMessage` (that is 03.9, in `modes`).
+
+**Stop:** report files, test count, and verification output.
+
+### 03.6 — `oxide1090-modes-message`
+
+**Scope:** `crates/oxide1090-modes-message/**`, root `Cargo.toml`, `Cargo.lock`, `agents.md`,
+the architecture skill.
+
+**What:**
+
+- `pub struct ModesMessage` with every field of `struct modesMessage`
+  (readsb.h:1001-1258), named as the C field in snake_case, with C-exact types: `float` ->
+  `f32`, `double` -> `f64`, sized integers as sized, 0/1 validity flags as `bool`, enums
+  below.
+  - Nested C structs become nested Rust structs (`nav`, `opstatus` with its bitfields as plain
+    fields, `accuracy`).
+  - `msg: [u8; 14]`, `callsign: [u8; 16]`, and the other arrays at their C sizes.
+- `ModesMessage::default()` equals C's zeroed struct, with `addrtype = AddrType::Unknown`
+  (the one non-zero default).
+- Enums with explicit C discriminants (`#[repr(u8)]` or `i32` as in C), each with
+  `as_c(&self)` returning the C integer value for dumps:
+  - `AddrType`, `DataSource` (order matters: compared by order), `AltitudeUnit`,
+    `HeadingType`, `CprType`, `NavAltitudeSource`, `SilType`, `Emergency`, `CommBFormat`,
+    `AirGround`;
+  - `DecodeResult` (the `decode_return` codes);
+  - `NavModes(u8)`, a bitmask newtype with the C constants.
+- `pub const AIS_CHARSET: &[u8; 64]` (ais_charset.c).
+- Tests: discriminants equal the C values (asserted against literals transcribed with
+  readsb.h line references); the default matches the zeroed-struct expectations.
+
+**Verification:** `direnv exec <worktree> cargo xtask ci`.
+
+**Prohibitions:** no decode logic; no display or `*_to_string` tables.
+
+**Stop:** report files, test count, and verification output.
+
+### 03.7 — `oxide1090-commb`
+
+**Scope:** `crates/oxide1090-commb/**`, root `Cargo.toml`, `Cargo.lock`, `agents.md`, the
+architecture skill.
+
+**What:**
+
+- Port comm_b.c except `checkAcasRaValid`, as
+  `pub fn decode_comm_b(mm: &mut ModesMessage) -> CommBFormat`:
+  - the early return on `DR != 0` or `correctedbits > 0`;
+  - nine scored decoders in C order (Empty, BDS10, 20, 30, 17, 40, 50, 60, 44) run with
+    `store = false`;
+  - the best score wins, a top tie is `Ambiguous`, and the winner is re-run with
+    `store = true`.
+- Float types, libm calls, and operation order exactly as in C (see Activation Decisions).
+- The `debug_callsign` rejected-character line goes through
+  `oxide1090_log::debug_cat!(Category::Callsign, ...)`, with the C wording.
+- Tests:
+  - unit vectors per BDS;
+  - a differential test (`tests/c_commb.rs`) feeding 200,000 deterministic random MB payloads,
+    plus structured payloads per BDS (with DR, corrected bits, and DF20 altitude variants),
+    through `commb_dump`, comparing format, stored fields (bit-exact), and per-candidate
+    scores.
+
+**Verification:** `direnv exec <worktree> cargo xtask ci`.
+
+**Prohibitions:** no tracking state; no `checkAcasRaValid`; no `f64` where C has `float`.
+
+**Stop:** report files, test count, and verification output.
+
+### 03.8 — `oxide1090-modes`: frame-level decode and scoring
+
+**Scope:** `crates/oxide1090-modes/**` (new: `src/lib.rs`, `src/config.rs`,
+`src/decoder.rs`, `src/score.rs`, `src/fields.rs`, `src/df.rs`), root `Cargo.toml`,
+`Cargo.lock`, `agents.md`, the architecture skill.
+
+**What:**
+
+- `pub struct DecodeConfig` with fields:
+  - `fix_df: FixDf { Enabled, Disabled }`;
+  - `decode_all: DecodeAll { Enabled, Disabled }`;
+  - `net_verbatim: NetVerbatim { Enabled, Disabled }`;
+  - `net_ingest: NetIngest { Enabled, Disabled }`;
+  - `garbage_ports: GarbagePorts { Configured, Unset }`.
+- `pub struct DecodeStats { pub cpr_filtered: u64 }`.
+- `pub struct Decoder { crc: CrcTables, icao: IcaoFilter, config: DecodeConfig }`, with:
+  - `Decoder::new(ErrorCorrection, DecodeConfig)`;
+  - `icao_filter_mut()`;
+  - `score(&self, msg: &[u8; 14], validbits: u32) -> i32` (mode_s.c:309-419, including
+    `correct_aa_field`, with the code's scores, not the comment's);
+  - `decode(&mut self, mm: &mut ModesMessage, stats: &mut DecodeStats) -> DecodeResult`
+    (mode_s.c:443-803), with every DF path (0, 4, 5, 11, 16, 17, 18, 19, 20, 21, 24-31):
+    - CRC handling per DF (DF11 IID rules, DF17/18 fix-and-filter rules, the
+      address-unchanged acceptance at mode_s.c:560);
+    - `fixDF17msgtype`;
+    - the `decode_return` / `decode_all` control flow;
+    - the ICAO filter add (mode_s.c:778);
+    - the garbage/MLAT policy;
+    - `decodeID13Field`/`decodeAC13Field`/`decodeAC12Field` in `fields.rs`;
+    - the DF20/21 `decode_comm_b` call.
+- DF17/18 dispatch calls a placeholder `decode_extended_squitter` that only extracts the type
+  code and subtype, until 03.9.
+- Tests: unit tests per DF path. No differential test yet (03.11 covers it), but run
+  `decode_dump` on the DF0/4/5/11/16/20/21 sample frames from the audit and compare in a
+  smoke test.
+
+**Verification:** `direnv exec <worktree> cargo xtask ci`.
+
+**Prohibitions:** no ES sub-decoders; no display; no tracking fields set.
+
+**Stop:** report files, test count, and verification output.
+
+### 03.9 — `oxide1090-modes`: extended squitter and Mode A decoders
+
+**Scope:** `crates/oxide1090-modes/src/es/**` (new: one file per ES message family),
+`src/df.rs`, `src/mode_a.rs`, `crates/oxide1090-modes/tests/es.rs`.
+
+**What:**
+
+- Port `decodeExtendedSquitter` (mode_s.c:1454-1556), including DF18 CF handling and
+  `setIMF`, and every sub-decoder:
+  - `decodeESIdentAndCategory` (TC 1-4);
+  - `decodeESSurfacePosition` (5-8);
+  - `decodeESAirbornePosition` (0, 9-18, 20-22, with the `cpr_filtered` stat);
+  - `decodeESAirborneVelocity` (19, subtypes 1-4, with the exact `sqrtf`/`atan2f` narrowing);
+  - `decodeESTestMessage` (23);
+  - `decodeESAircraftStatus` (28);
+  - `decodeESTargetStatus` (29, v1 and v2);
+  - `decodeESOperationalStatus` (31, versions 0-2);
+  - `decodeMovementFieldV0`/`V2`.
+- Also `decodeModeAMessage` as `pub fn decode_mode_a_message(mm: &mut ModesMessage,
+  mode_a: u32)`.
+- Tests:
+  - the 10 non-surface `sdre-rust-adsb-parser` DF17 frames with asserted values, after
+    confirming each expected value against `decode_dump` output;
+  - unit vectors per type code.
+
+**Verification:** `direnv exec <worktree> cargo xtask ci`.
+
+**Prohibitions:** no CPR position decoding (`modes` stores raw CPR fields only); no tracking.
+
+**Stop:** report files, test count, and verification output.
+
+### 03.10 — `oxide1090-cpr`
+
+**Scope:** `crates/oxide1090-cpr/**`, root `Cargo.toml`, `Cargo.lock`, `agents.md`, the
+architecture skill.
+
+**What:**
+
+- Port cpr.c:
+  - `pub fn decode_cpr_airborne(even_lat, even_lon, odd_lat, odd_lon, latest: CprParity)
+    -> Result<(f64, f64), CprError>`;
+  - `decode_cpr_surface(reflat, reflon, even_lat, even_lon, odd_lat, odd_lon, latest)`;
+  - `decode_cpr_relative(reflat, reflon, cpr_lat, cpr_lon, parity: CprParity, kind:
+    CprKind)`;
+  - `enum CprParity { Even, Odd }`, `enum CprKind { Airborne, Surface }`, and
+    `enum CprError { Retry, BadData }` (C -1 / -2).
+- `cprNLFunction` as a 58-threshold table with strict `<` (NaN -> 1), chosen as
+  `partition_point` vs the branch ladder on the 03.14 benchmark; the first implementation is
+  the ladder, ported literally.
+- `cprModInt`, `cprModDouble`, `cprNFunction`, and `cprDlonFunction` stay private.
+- Tests:
+  - every `cprtests.c` vector (55 vectors, 80 checks) ported 1:1;
+  - the three `sdre` airborne pairs;
+  - NL boundaries (each threshold and its neighbours);
+  - `Retry`/`BadData` vectors;
+  - a bit-exact differential sweep (`tests/c_sweep.rs`): 1,000,000 deterministic inputs
+    across all three functions through `cpr_sweep`, comparing rc and result bits.
+
+**Verification:** `direnv exec <worktree> cargo xtask ci`.
+
+**Prohibitions:** no reference-position selection or range checks (those are tracking, Task
+06); no tolerance in the sweep.
+
+**Stop:** report files, test count, and verification output.
+
+### 03.11 — Decode differential test suite
+
+**Scope:** `crates/oxide1090-modes/tests/c_decode.rs`, `crates/oxide1090-modes/tests/support/**`
+(generator, dump renderer, `decode_dump` input writer, test-only Beast reader),
+`crates/oxide1090-modes/tests/fixtures/**`, `crates/oxide1090-modes/Cargo.toml`
+(dev-dependency `oxide1090-difftest`).
+
+**What:**
+
+- `support/c_dump.rs`: `render_block(frame, score, result, &ModesMessage, &DecodeStats)` in
+  `decode_dump`'s exact format. This is test code only.
+- `support/interp.rs` runs the same directive language in process against `Decoder`.
+- `support/gen.rs`: a deterministic generator (in-test xorshift, fixed seeds) producing
+  sequences that:
+  - establish addresses (DF11 IID 0 / clean DF17);
+  - emit every DF with valid CRC, and every ES type code and subtype with structured
+    payloads;
+  - emit Comm-B payloads shaped per BDS;
+  - add one-bit and two-bit errors (address-changing and not);
+  - include DF bit errors (for `fixdf`), all-zero frames, 7-byte frames carrying DF17, and
+    Mode A/C values;
+  - interleave `!expire` ticks.
+- Matrix: `nfix` 0/1/2 x `decode_all` 0/1 x `fixdf` 0/1 x `remote` 0/1, with `verbatim`,
+  `ingest`, and `garbage` varied in dedicated sequences.
+- Inputs also include:
+  - the 16 `sdre` raw frames;
+  - frames extracted from the `sdre` Beast byte arrays;
+  - the maintainer's Beast capture, if supplied (`fixtures/capture.beast`, at most 600 KB).
+- Each sequence runs through `decode_dump` and through the in-process interpreter, and the
+  outputs are byte-compared. The test reports the count of frames compared.
+- A dense `atan2f` sample: velocity frames covering a 64x64 stride grid of (ew, ns) over the
+  reachable range, plus the axes and the supersonic range.
+
+**Verification:** `direnv exec <worktree> cargo xtask ci`; report frames compared (target at
+least 1,000,000 across the matrix) and test runtime.
+
+**Prohibitions:** no normalisation beyond the documented `callsign` cap; no tolerance; no
+skipping mismatches (a mismatch is fixed in the owning crate's subtask scope or becomes a
+numbered cleanup subtask).
+
+**Stop:** report files, counts, mismatches (must be 0), and verification output.
+
+### 03.12 — Benchmark harness and C bench programs
+
+**Scope:** root `Cargo.toml` (`[workspace.dependencies]` bench harness entry), `Cargo.lock`,
+`deny.toml` (only if the licence or multiple-versions check requires it), `harness/bench.h`
+(shared timing helpers, header-only), `harness/bench_bits.c`,
+`harness/bench_crc.c`, `harness/bench_icao.c`, `harness/bench_modeac.c`,
+`harness/bench_decode.c`, `harness/bench_commb.c`, `harness/bench_cpr.c`, `harness/README.md`.
+
+**What:**
+
+- Add `criterion = "0.8.2"` to `[workspace.dependencies]` (default features), used only as a
+  dev-dependency.
+- Each C bench reads the same binary input file the Rust bench uses (a frame list, a syndrome
+  list, an address list, or a CPR input list). Each takes `<input-file> <iterations>`, times
+  the loop with `clock_gettime(CLOCK_MONOTONIC)` after one warm-up pass, and prints
+  `<name> <ns-per-op>` per measured function.
+- Inputs are generated by a Rust test-support function (03.13) and written to `target/`, not
+  committed.
+
+**Verification:** `nix build .#readsb-harness`; `cargo xtask deny`; `cargo xtask ci`.
+
+**Prohibitions:** no Rust benches yet; no bench harness features beyond the defaults needed.
+
+**Stop:** report files and verification output.
+
+### 03.13 — Rust benches: bits, crc, icao-filter, modeac
+
+**Scope:** `crates/oxide1090-{bits,crc,icao-filter,modeac}/benches/*.rs`, those crates'
+`Cargo.toml` (`[[bench]] harness = false`, dev-dependency),
+`.opencode/skills/oxide1090-bench-table/SKILL.md` (catalogue rows; fix the stale
+"no crate beyond xtask" text).
+
+**What:**
+
+- Benches with fixed, documented IDs:
+  - `getbits` (const and `_at`);
+  - `modes_checksum` 56/112;
+  - `diagnose` hit/miss, at `OneBit` and `TwoBit`;
+  - `IcaoFilter::test`, `add`, `expire`;
+  - `mode_a_to_mode_c`.
+- Each bench also writes its input file for the matching C bench (via a shared
+  `bench_inputs` helper per crate).
+- Capture the Rust and C numbers on identical input (same host, quiet shell, three runs each,
+  median) and record them in this document's completion notes in the `performance-benchmarks`
+  table format, with a C column.
+- Any `indexing_slicing` exception considered necessary is a stop, with the numbers.
+
+**Verification:** `cargo xtask ci`; `cargo bench -p <crate>` for each.
+
+**Prohibitions:** no `as`/indexing workarounds to win a benchmark; no code changes outside
+`benches/` (a slower-than-C result is a stop, not a fix-in-place).
+
+**Stop:** report the benchmark table (Rust vs C) and verification output.
+
+### 03.14 — Rust benches: decode, commb, cpr
+
+**Scope:** `crates/oxide1090-{modes,commb,cpr}/benches/*.rs`, those crates' `Cargo.toml`, the
+bench-table skill.
+
+**What:**
+
+- Benches:
+  - `Decoder::decode` over a realistic mix (the 03.11 generator's default mix, and the Beast
+    fixture if present);
+  - `Decoder::score`;
+  - `decode_comm_b` (mix, including BDS 6,0 with DF20 altitude);
+  - the three CPR decodes;
+  - the NL ladder vs `partition_point` (choose the faster; if `partition_point`, that change
+    is a follow-up subtask, not done here).
+- Same capture and recording procedure as 03.13.
+
+**Verification:** as 03.13.
+
+**Prohibitions:** as 03.13.
+
+**Stop:** report the benchmark table and verification output.
+
+### 03.15 — COMPAT documents: decoding coverage (after rebase onto Task 02)
+
+**Scope:** `Documents/COMPAT_COVERAGE.md`, `Documents/COMPAT_GAPS.md`.
+
+**What:** per the `oxide1090-wire-compat-docs` checklist:
+
+- add a **Decoding** section to coverage: one row per DF and per ES type code / Comm-B BDS,
+  plus CRC correction modes, Mode A/C, and CPR functions, each `Verified` with the
+  differential test named;
+- add gap entries for out-of-scope pieces with owners (`displayModesMessage`, `geomag`,
+  `checkAcasRaValid`, DF24 build option) and the zero-filled `callsign` tail.
+
+**Verification:** `pre-commit run --all-files`.
+
+**Prohibitions:** no other markdown files; no option, protocol, or output row edits beyond
+decoding.
+
+**Stop:** report.
+
+### 03.16 — Completion bookkeeping
+
+**Scope:** this document, `Documents/MASTER_PLAN.md`.
+
+**What:** Completion Notes (per subtask: commit hash, decisions, deviations, test counts,
+benchmark tables vs C). Then `Pending merge`, then `Complete` as the last commit on the
+branch, followed by `git merge --ff-only` on `main`.
+
+**Verification:** `pre-commit run --all-files`; the two tables agree.
+
+**Stop:** report.
 
 ## C Reference Sources
 
 `mode_s.c`, `mode_s.h`, `crc.c`, `crc.h`, `cpr.c`, `cpr.h`, `cprtests.c`, `comm_b.c`,
-`mode_ac.c`, `icao_filter.c`, `ais_charset.c`, `fasthash.c`, `geomag.c` (if needed),
-`readsb.h` (`struct modesMessage`).
+`comm_b.h`, `mode_ac.c`, `icao_filter.c`, `icao_filter.h`, `ais_charset.c`, `aircraft.h`
+(`addrHash`), `track.h` (Mode A helpers), `readsb.h` (`struct modesMessage`). Not needed:
+`geomag.c` (Task 06), `fasthash.c` (Task 05/06).
+
+## Completion Notes
+
+None yet.

@@ -11,5 +11,8 @@ description = "readsb's command-line option tables, personalities, and byte-exac
 [lints]
 workspace = true
 
+[dependencies]
+oxide1090-conv = { workspace = true }
+
 [dev-dependencies]
 oxide1090-difftest = { workspace = true }

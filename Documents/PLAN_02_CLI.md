@@ -745,6 +745,24 @@ is fixed or becomes a numbered cleanup subtask).
 
 **Stop:** report files and verification output.
 
+### 02.16 — Cleanup: rustdoc warning in `oxide1090-cli`
+
+Surfaced during 02.7 (the implementer ran `cargo doc`): `key.rs:71` links the public
+`OptionKey` docs to the private module (`[module documentation](self)`), so
+`cargo doc -p oxide1090-cli` warns (`rustdoc::private_intra_doc_links`), introduced in 02.5
+(`e2af5fc`). Impact: documentation only; `cargo xtask ci` does not run rustdoc, so nothing
+catches it.
+
+**Scope:** `crates/oxide1090-cli/src/key.rs` (docs only).
+
+**What:** replace the private intra-doc link with prose, or move the explanation onto
+`OptionKey` itself.
+
+**Verification:** `cargo doc -p oxide1090-cli --no-deps` produces no warnings;
+`cargo xtask ci`.
+
+**Scheduling:** any time before 02.15; it touches no file another subtask edits.
+
 ### 02.15 — Completion bookkeeping
 
 **Scope:** this document, `Documents/MASTER_PLAN.md`.
@@ -858,3 +876,28 @@ networked `cargo xtask ci` run is owed before the merge.
   `POSIXLY_CORRECT` and the `argv[1]` special cases. A mutated message was shown to fail them.
 - The enum is named `Ordering` (it shadows `std::cmp::Ordering` only if imported unqualified).
 - Tests: 409 workspace tests.
+
+### 02.7
+
+- `Config` with nine sections (`decode` 29, `receiver` 11, `net` 49 plus connectors and
+  uuid, `json` 22, `globe` 22, `device` 18 plus `ifile` and `beast`, `api` 3, `debug` 72,
+  `host` 4), covering `config_fields.inc` exactly. The full field-to-section table and the
+  placement decisions are in `config/mod.rs`'s docs.
+- Orchestrator overrides of the mechanical rule 1:
+  - `sdr_buf_size` and `sdr_buf_samples` go to `DeviceConfig`;
+  - `decode_threads` goes to `DecodeConfig`;
+  - `api*` goes to `ApiConfig` by rule 3.
+- Flags only ever set to 0 or 1 are `bool`. Fields holding other values stay integers
+  (`debug_lastStatus`, `onlyBin`, `trace_hist_only`, `dump_compressionLevel`, `gainStartup`,
+  `json_location_accuracy`). Six scoped `#[expect(clippy::struct_excessive_bools)]`.
+- `HostLimits::detect` reads `/proc/self/status` and `/proc/self/limits`. C's `strerror`
+  text for a failed `getrlimit` is not knowable from `/proc`, so it uses glibc's `EINVAL`
+  text, as a documented constant.
+- `Config::defaults` reproduces `configSetDefaults` + `sdrInitConfig`. Both personalities'
+  defaults dumps are byte-identical to `config_dump` (241 lines), and C's low-fd warning was
+  reproduced byte-for-byte under `ulimit -n 40`.
+- For 02.9/02.10: the viewadsb default connector is modelled by `after_parse` pushing it when
+  no connector was given. That is equivalent to C's stash-in-slot-0 with count 0, because the
+  first user connector overwrites slot 0.
+- Cleanup 02.16 recorded (rustdoc private-link warning from 02.5).
+- Tests: 437 workspace tests.

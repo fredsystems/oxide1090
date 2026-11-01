@@ -18,6 +18,11 @@
 //! - [`render_help`] and [`render_usage`]: `argp_help` and `argp_usage`;
 //! - [`VERSION_STRING`] and [`basename`].
 //!
+//! The configuration the parser fills in is [`Config`]: one section per
+//! subsystem, with readsb's C field names and types. [`Config::defaults`] is
+//! `configSetDefaults`; it reads the host's open-file limit from
+//! [`HostLimits`].
+//!
 //! The parser itself is [`Getopt`] (glibc's `getopt_long` with an empty
 //! option string, permutation included) driven by [`argp_parse`] (readsb's
 //! `argp.c` shim). Neither touches a process: output goes through a
@@ -38,9 +43,11 @@
 //! ```
 
 mod argp;
+mod config;
 mod console;
 mod getopt;
 mod help;
+mod host;
 mod key;
 mod personality;
 mod table;
@@ -48,9 +55,15 @@ mod usage;
 mod version;
 
 pub use argp::{ArgpOutcome, HandlerResult, argp_parse};
+pub use config::{
+    ApiConfig, BeastConfig, Config, CrcFixMode, DebugConfig, DecodeConfig, DeviceConfig,
+    GlobeConfig, HostConfig, IfileConfig, IfileFormat, JsonConfig, NetConfig, NetConnector,
+    ReceiverConfig, SdrType,
+};
 pub use console::{BufferConsole, Console};
 pub use getopt::{Getopt, GetoptEvent, Ordering};
 pub use help::render_help;
+pub use host::{HostLimits, RlimitNofile};
 pub use key::OptionKey;
 pub use personality::Personality;
 pub use table::{OptionRow, READSB_OPTIONS, RowFlags, VIEWADSB_OPTIONS, argp_maxlen};

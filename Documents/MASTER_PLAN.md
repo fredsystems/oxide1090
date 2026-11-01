@@ -130,7 +130,7 @@ a maintainer decision recorded here first.
 | #   | Task                                 | Plan Document                      | Status        | Dependencies |
 | --- | ------------------------------------ | ---------------------------------- | ------------- | ------------ |
 | 01  | Foundation                           | `PLAN_01_FOUNDATION.md`            | Complete      | none         |
-| 02  | Command-line parity                  | `PLAN_02_CLI.md`                   | In progress   | 01           |
+| 02  | Command-line parity                  | `PLAN_02_CLI.md`                   | Pending merge | 01           |
 | 03  | Decoding core                        | `PLAN_03_DECODE.md`                | Planned       | 01, 02       |
 | 04  | Signal path (ifile)                  | `PLAN_04_SIGNAL.md`                | Stub          | 02, 03       |
 | 05  | Event loop and stream protocols      | `PLAN_05_NET.md`                   | Stub          | 02, 03       |

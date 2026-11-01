@@ -2,7 +2,7 @@
 
 ## Status
 
-`In progress` (branch `task-02/cli`). Depends on: 01.
+`Pending merge` (branch `task-02/cli`). Depends on: 01.
 
 ## Goal
 
@@ -1091,3 +1091,19 @@ networked `cargo xtask ci` run is owed before the merge.
 - Owning tasks the plans do not name were assigned from where the C code consumes each
   option. Open question for the maintainer: `rangeDirs.gz` is listed under 09 (it is written
   into the state directory), but PLAN_08 also names it.
+
+### Workspace state at the end of Task 02
+
+- New crates: `oxide1090-cparse`, `oxide1090-cli`, and the `oxide1090` binary. The
+  `readsb-harness` C oracle package provides `config_dump` and `cparse_oracle`.
+- 698 tests (nextest) plus doc tests, all passing under the CI sequence with
+  `deny --offline`.
+- Differential evidence:
+  - `--help`/`--usage` byte-identical for ten argv0 values;
+  - 624 binary-vs-reference cases;
+  - 2,988, 4,645 and 4,798 handler and post-parse vectors against `config_dump`;
+  - 5,000 generated lists;
+  - 32,322 glibc number-parsing cases.
+  All have 0 mismatches.
+- Owed: a networked `cargo xtask ci` run (the `deny` step's advisory fetch); the first
+  aarch64 run (the cast branches and the `Build options:` line).

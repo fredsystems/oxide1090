@@ -721,6 +721,7 @@ taken here.
 module), `crates/oxide1090-cpr/src/**`.
 
 **What:**
+
 - Add to `oxide1090-conv`, exact for every `f64`:
   - `floor_f64(x) -> f64`: for `|x| < 2^52`, truncate through the sanctioned `as` cast and
     subtract 1 when the result exceeds `x`, preserving `-0.0` and C's sign behaviour.

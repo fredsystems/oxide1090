@@ -64,6 +64,7 @@ table in the same commit.
 | `oxide1090-tz`       | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.                                                       |
 | `oxide1090-log`      | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel.                              |
 | `oxide1090-difftest` | Differential harness: runs a binary (argv0, deterministic `Environment`), compares runs byte-exactly (normalisers), finds oracle `Harness`. |
+| `oxide1090-cparse`   | C-locale `strtol`/`strtoul`/`strtod`/`atoi`/`atof` over `&[u8]`, matching glibc, plus the C float-to-int casts.                             |
 
 ### Architecture, in one paragraph
 
@@ -204,6 +205,19 @@ Quick reference for what exists today:
   strip a known, acceptable difference before comparing; `LogTimestamps` (readsb's
   bracketed `log_with_timestamp` stderr prefix) and `VersionLine` (the `readsb version:` line)
   are the provided normalisers.
+- **`oxide1090-cparse`** -- `oxide1090-conv` only: the C library's number parsers in the C
+  locale (readsb never calls `setlocale`), over `&[u8]` read as a C string (ends at the first
+  NUL). `strtol`/`strtoll`/`strtoul` take base 0 or `2..=36` (`0x`, `0b`, and leading-`0`
+  prefixes as glibc reads them), `strtod` reads decimal (correctly rounded through
+  `f64::from_str`), hex floats (rounded in-house, half-to-even), `inf`/`infinity`, and
+  `nan`/`nan(...)`; `atoi`/`atol`/`atof` are the shorthands (`atoi` keeps the low 32 bits).
+  Each returns `Parsed { value, consumed, range }`, where `consumed` is glibc's
+  `endptr - nptr` and `Range` (`InRange`, `Overflow`, `Underflow`, `InvalidBase`) stands in
+  for `errno` (`ERANGE` for both overflow directions, `EINVAL` for a bad base).
+  `c_double_to_i32_trunc`/`c_double_to_i64_trunc` are the one home of the float-to-int casts C
+  leaves undefined for NaN and out-of-range input, chosen by `cfg(target_arch)` (x86_64: `MIN`;
+  aarch64: saturate, NaN -> 0). `tests/glibc_oracle.rs` checks every function against the C
+  library through the `cparse_oracle` harness program on about 30,000 generated inputs.
 
 ---
 

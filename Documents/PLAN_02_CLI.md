@@ -796,3 +796,20 @@ networked `cargo xtask ci` run is owed before the merge.
 - `config_dump` stderr and exit code matched the reference byte-for-byte on every error case
   tried (unknown/ambiguous/missing-argument options, connector errors, device-order errors,
   `--write-state-every`).
+
+### 02.3
+
+- `oxide1090-cparse`: `strtol`/`strtoll`/`strtoul`/`strtod`/`atoi`/`atol`/`atof` returning
+  `Parsed { value, consumed, range }` (`Range::{InRange, Overflow, Underflow, InvalidBase}`),
+  plus the per-architecture `c_double_to_i32_trunc` / `c_double_to_i64_trunc`.
+- glibc 2.44 facts reproduced, all confirmed by the oracle:
+  - with `_GNU_SOURCE` (readsb's build), base 0 and 2 accept a `0b`/`0B` prefix;
+  - a prefix with no digit after it (`0x`, `0b`) converts as the lone `0`;
+  - `ERANGE` on underflow only when the result is tiny **and** inexact, with tininess judged
+    after rounding. A small in-house big integer decides exactness for decimal input.
+  - `nan(...)` payloads are not observable through `%a`, so they are not reproduced.
+- Differential test: 32,322 generated and boundary cases through `cparse_oracle`, 0
+  mismatches; four deliberately broken rules were each caught before being reverted.
+- The aarch64 cast branch compiles only on aarch64 and has not been run here (no
+  cross toolchain); owed with the first aarch64 CI run.
+- Tests: 303 workspace tests.

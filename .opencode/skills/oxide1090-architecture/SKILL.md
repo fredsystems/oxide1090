@@ -18,11 +18,20 @@ omission to guess at.
 
 ## What exists today
 
-Only `xtask` (Task 01.3), a zero-dependency build/CI tool. No production
-crate exists yet. `oxide1090-conv` is the next crate to land (Task 01.7);
-until it exists, nothing below is implemented -- the layer tables describe
-the **intended** shape from `Documents/MASTER_PLAN.md` and the `PLAN_NN_*.md`
-stubs, not current code.
+Six workspace members exist. Everything in the layer tables below that is not
+listed here is the **intended** shape from `Documents/MASTER_PLAN.md` and the
+`PLAN_NN_*.md` stubs, not current code.
+
+- `xtask` (Task 01.3) -- zero-dependency build/CI tool; logs via
+  `oxide1090-log`.
+- `oxide1090-conv` (Task 01.7) -- checked and explicit numeric conversions.
+- `oxide1090-tz` (Task 01.8) -- pure-Rust TZif / POSIX `TZ` local time.
+- `oxide1090-log` (Task 01.9) -- the only output path: leveled stderr
+  diagnostics plus byte-exact stdout.
+- `oxide1090-difftest` (Task 01.13, extended in Task 02.1) -- the C-versus-Rust
+  differential test harness.
+- `oxide1090-cparse` (Task 02.3) -- glibc-exact C-locale `strtol` / `strtoul` /
+  `strtod` / `atoi` / `atof` and the C float-to-int casts.
 
 ## The layers
 
@@ -45,8 +54,8 @@ signal / protocol codecs: oxide1090-convert, oxide1090-demod, oxide1090-sdr,
 decode: oxide1090-crc, oxide1090-cpr, oxide1090-modeac, oxide1090-modes,
         oxide1090-commb, oxide1090-icao-filter
         ^
-foundations: oxide1090-conv, oxide1090-tz, oxide1090-log, oxide1090-bits,
-             oxide1090-time, oxide1090-fmt
+foundations: oxide1090-conv, oxide1090-tz, oxide1090-log, oxide1090-cparse,
+             oxide1090-bits, oxide1090-time, oxide1090-fmt
 ```
 
 Tooling sits beside this graph, not inside it: `xtask` (build/CI) and
@@ -67,6 +76,9 @@ its entire job):
 - `oxide1090-tz` -- TZif / POSIX-TZ local time (Task 01.8).
 - `oxide1090-log` -- the workspace's only output path, leveled stderr
   diagnostics plus unleveled stdout (Task 01.9).
+- `oxide1090-cparse` -- C-locale number parsing that matches glibc
+  (`strtol`, `strtoul`, `strtod`, `atoi`, `atof`), plus the one home of the
+  C float-to-int casts; depends on `oxide1090-conv` only (Task 02.3).
 - `oxide1090-bits` -- Mode S bit-field extraction (`getbits` / `getbit`
   equivalents), fixed `[u8; 14]` buffers, no allocation (Task 03).
 - `oxide1090-time` -- clock helpers the decode and signal paths need

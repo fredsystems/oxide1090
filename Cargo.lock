@@ -7,6 +7,14 @@ name = "oxide1090-conv"
 version = "0.1.0"
 
 [[package]]
+name = "oxide1090-cparse"
+version = "0.1.0"
+dependencies = [
+ "oxide1090-conv",
+ "oxide1090-difftest",
+]
+
+[[package]]
 name = "oxide1090-difftest"
 version = "0.1.0"
 

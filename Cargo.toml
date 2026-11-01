@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/oxide1090-conv", "crates/oxide1090-difftest", "crates/oxide1090-log", "crates/oxide1090-tz", "xtask"]
+members = ["crates/oxide1090-conv", "crates/oxide1090-cparse", "crates/oxide1090-difftest", "crates/oxide1090-log", "crates/oxide1090-tz", "xtask"]
 
 [workspace.package]
 version = "0.1.0"
@@ -15,6 +15,7 @@ publish = false
 
 [workspace.dependencies]
 oxide1090-conv = { path = "crates/oxide1090-conv" }
+oxide1090-cparse = { path = "crates/oxide1090-cparse" }
 oxide1090-difftest = { path = "crates/oxide1090-difftest" }
 oxide1090-log = { path = "crates/oxide1090-log" }
 oxide1090-tz = { path = "crates/oxide1090-tz" }

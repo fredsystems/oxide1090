@@ -9,13 +9,14 @@ use std::error::Error;
 use std::fmt;
 use std::fs;
 use std::io::{self, Write as _};
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::capture::{Capture, FileEntry};
-use crate::invocation::Invocation;
+use crate::invocation::{Environment, Invocation};
 
 /// How often [`run`] polls a child for exit while waiting out its
 /// timeout. Short enough that a fast-exiting child (the common case: a
@@ -93,7 +94,8 @@ pub fn run(binary: &Path, invocation: &Invocation) -> Result<Capture, RunError> 
 /// `invocation.stdin` is present (otherwise the child's stdin is
 /// `/dev/null`, not inherited from this process).
 fn spawn(binary: &Path, invocation: &Invocation) -> Result<Child, RunError> {
-    Command::new(binary)
+    let mut command = Command::new(binary);
+    command
         .args(&invocation.args)
         .current_dir(&invocation.workdir)
         .stdin(if invocation.stdin.is_some() {
@@ -102,12 +104,18 @@ fn spawn(binary: &Path, invocation: &Invocation) -> Result<Child, RunError> {
             Stdio::null()
         })
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|err| RunError::Spawn {
-            binary: binary.to_path_buf(),
-            message: err.to_string(),
-        })
+        .stderr(Stdio::piped());
+    if let Some(argv0) = &invocation.argv0 {
+        command.arg0(argv0);
+    }
+    if let Environment::Exact(pairs) = &invocation.env {
+        command.env_clear();
+        command.envs(pairs.iter().map(|(name, value)| (name, value)));
+    }
+    command.spawn().map_err(|err| RunError::Spawn {
+        binary: binary.to_path_buf(),
+        message: err.to_string(),
+    })
 }
 
 /// Reads `reader` to its end, returning whatever was read even if the
@@ -270,7 +278,7 @@ impl Error for RunError {}
 #[cfg(test)]
 mod tests {
     use super::{RunError, run};
-    use crate::Invocation;
+    use crate::{Environment, Invocation};
     use std::ffi::OsString;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -278,6 +286,7 @@ mod tests {
     use std::time::Duration;
 
     const SHELL: &str = "/bin/sh";
+    const ENV: &str = "/usr/bin/env";
 
     fn unique_workdir(label: &str) -> PathBuf {
         static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -291,12 +300,84 @@ mod tests {
     }
 
     fn shell_invocation(script: &str, workdir: PathBuf, stdin: Option<Vec<u8>>) -> Invocation {
-        Invocation {
-            args: vec![OsString::from("-c"), OsString::from(script)],
-            stdin,
-            timeout: Duration::from_secs(5),
-            workdir,
+        let mut invocation =
+            Invocation::new(vec![OsString::from("-c"), OsString::from(script)], workdir);
+        invocation.stdin = stdin;
+        invocation.timeout = Duration::from_secs(5);
+        invocation
+    }
+
+    #[test]
+    fn argv0_reaches_the_child() {
+        let mut invocation = shell_invocation("printf %s \"$0\"", unique_workdir("argv0"), None);
+        invocation.argv0 = Some(OsString::from("viewadsb"));
+        let capture = run(Path::new(SHELL), &invocation).expect("shell script should succeed");
+        assert!(capture.exit_status.success());
+        assert_eq!(capture.stdout, b"viewadsb");
+    }
+
+    #[test]
+    fn argv0_defaults_to_the_binary_path() {
+        let invocation =
+            shell_invocation("printf %s \"$0\"", unique_workdir("argv0-default"), None);
+        let capture = run(Path::new(SHELL), &invocation).expect("shell script should succeed");
+        assert_eq!(capture.stdout, SHELL.as_bytes());
+    }
+
+    #[test]
+    fn exact_environment_clears_everything_else() {
+        let mut invocation = Invocation::new(Vec::new(), unique_workdir("env-exact"));
+        invocation.env = Environment::Exact(vec![
+            (OsString::from("ALPHA"), OsString::from("1")),
+            (OsString::from("BETA"), OsString::from("two words")),
+        ]);
+        let capture = run(Path::new(ENV), &invocation).expect("env should succeed");
+        assert!(capture.exit_status.success());
+        let mut lines: Vec<&[u8]> = capture.stdout.split(|&byte| byte == b'\n').collect();
+        lines.retain(|line| !line.is_empty());
+        lines.sort_unstable();
+        assert_eq!(lines, vec![&b"ALPHA=1"[..], &b"BETA=two words"[..]]);
+    }
+
+    #[test]
+    fn empty_exact_environment_leaves_the_child_with_nothing() {
+        let mut invocation = Invocation::new(Vec::new(), unique_workdir("env-empty"));
+        invocation.env = Environment::Exact(Vec::new());
+        let capture = run(Path::new(ENV), &invocation).expect("env should succeed");
+        assert!(capture.exit_status.success());
+        assert_eq!(capture.stdout, b"");
+    }
+
+    #[test]
+    fn deterministic_environment_is_what_the_child_sees_by_default() {
+        let invocation = Invocation::new(Vec::new(), unique_workdir("env-deterministic"));
+        let capture = run(Path::new(ENV), &invocation).expect("env should succeed");
+        let text = String::from_utf8(capture.stdout).expect("env output is UTF-8 here");
+        let mut names: Vec<&str> = text
+            .lines()
+            .filter_map(|line| line.split_once('=').map(|(name, _)| name))
+            .collect();
+        names.sort_unstable();
+        let mut expected = vec!["LC_ALL", "TZ"];
+        if std::env::var_os("PATH").is_some() {
+            expected.push("PATH");
         }
+        expected.sort_unstable();
+        assert_eq!(names, expected);
+        assert!(text.lines().any(|line| line == "LC_ALL=C"));
+        assert!(text.lines().any(|line| line == "TZ=UTC"));
+    }
+
+    #[test]
+    fn inherited_environment_is_not_cleared() {
+        let mut invocation = Invocation::new(Vec::new(), unique_workdir("env-inherit"));
+        invocation.env = Environment::Inherit;
+        let capture = run(Path::new(ENV), &invocation).expect("env should succeed");
+        let text = String::from_utf8_lossy(&capture.stdout);
+        assert!(
+            text.lines().any(|line| line.starts_with("PATH=")),
+            "inherited environment should keep PATH: {text}"
+        );
     }
 
     #[test]

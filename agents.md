@@ -63,7 +63,7 @@ table in the same commit.
 | `oxide1090-conv`     | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`.                                          |
 | `oxide1090-tz`       | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.                                                       |
 | `oxide1090-log`      | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel.                              |
-| `oxide1090-difftest` | C-versus-Rust differential test harness: runs a binary, captures its exit status/stdout/stderr/workdir, and compares two runs byte-exactly. |
+| `oxide1090-difftest` | Differential harness: runs a binary (argv0, deterministic `Environment`), compares runs byte-exactly (normalisers), finds oracle `Harness`. |
 
 ### Architecture, in one paragraph
 
@@ -191,12 +191,19 @@ Quick reference for what exists today:
   instance the macros route through, so tests inject a capture sink and a fixed clock/zone.
 - **`oxide1090-difftest`** -- std-only harness for comparing the C readsb reference against
   oxide1090 (or the reference against itself): `Reference::from_env()` resolves
-  `OXIDE1090_READSB_REFERENCE`; `run(binary, &Invocation)` spawns a child with its stdin,
-  stdout, and stderr handled on dedicated threads (so a full pipe cannot deadlock the
-  harness) and a polled timeout, returning a `Capture` (exit status, stdout, stderr, and a
-  snapshot of every file under the invocation's working directory); `compare`/`compare_with`
-  report the first byte-exact difference, with a `Normalise` hook for later tasks to strip a
-  known, acceptable difference (a timestamp, a PID) before comparing.
+  `OXIDE1090_READSB_REFERENCE`, and `Harness::from_env()` resolves the C oracle program
+  directory from `OXIDE1090_READSB_HARNESS` (`Harness::program(name)` names one program);
+  `run(binary, &Invocation)` spawns a child with its stdin, stdout, and stderr handled on
+  dedicated threads (so a full pipe cannot deadlock the harness) and a polled timeout,
+  returning a `Capture` (exit status, stdout, stderr, and a snapshot of every file under the
+  invocation's working directory). `Invocation::new(args, workdir)` defaults to a 10 s timeout,
+  no stdin, the binary path as `argv0` (an `Option<OsString>` override selects a personality
+  such as `viewadsb`), and `Environment::deterministic()` (`LC_ALL=C`, `TZ=UTC`, the current
+  `PATH`; `Environment::Inherit` and `Environment::Exact` are the alternatives).
+  `compare`/`compare_with` report the first byte-exact difference, with a `Normalise` hook to
+  strip a known, acceptable difference before comparing; `LogTimestamps` (readsb's
+  bracketed `log_with_timestamp` stderr prefix) and `VersionLine` (the `readsb version:` line)
+  are the provided normalisers.
 
 ---
 

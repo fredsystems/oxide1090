@@ -2,7 +2,7 @@
 
 ## Status
 
-`Planned`. Depends on: 01.
+`In progress` (branch `task-02/cli`). Depends on: 01.
 
 ## Goal
 
@@ -760,4 +760,17 @@ commit on the branch, `Complete` in this document and both MASTER_PLAN tables, f
 
 ## Completion Notes
 
-None yet.
+Environment note for every subtask: this machine has no network, so `cargo xtask ci`'s
+`deny` step cannot fetch the advisory database. Each subtask ran the full `ci` sequence
+with `cargo deny --locked --offline check` in its place (all other steps unchanged). A
+networked `cargo xtask ci` run is owed before the merge.
+
+### 02.1
+
+- `Invocation` gained `argv0` and `env: Environment` (`Inherit` / `Exact`), plus
+  `Invocation::new` and `Environment::deterministic()`; `LogTimestamps` and `VersionLine`
+  normalisers; `Harness::from_env` / `program`.
+- Deviation: `ReferenceError::NotSet` / `NotUnicode` now carry the variable name
+  (`{ var }`), and `NotADirectory` / `NotAFile` were added, so one error type serves both
+  locators. No caller outside the crate used the old variants.
+- Tests: 245 workspace tests (nextest), up from 216.

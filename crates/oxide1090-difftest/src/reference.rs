@@ -33,8 +33,10 @@ impl Reference {
     pub fn from_env() -> Result<Self, ReferenceError> {
         let value = match env::var(ENV_VAR) {
             Ok(value) => value,
-            Err(VarError::NotPresent) => return Err(ReferenceError::NotSet),
-            Err(VarError::NotUnicode(_)) => return Err(ReferenceError::NotUnicode),
+            Err(VarError::NotPresent) => return Err(ReferenceError::NotSet { var: ENV_VAR }),
+            Err(VarError::NotUnicode(_)) => {
+                return Err(ReferenceError::NotUnicode { var: ENV_VAR });
+            }
         };
         resolve(PathBuf::from(value))
     }
@@ -59,13 +61,20 @@ fn resolve(path: PathBuf) -> Result<Reference, ReferenceError> {
     Ok(Reference { path })
 }
 
-/// Why [`Reference::from_env`] could not resolve the reference binary.
+/// Why [`Reference::from_env`] or the [`crate::Harness`] locator could not
+/// resolve what they were asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReferenceError {
-    /// `OXIDE1090_READSB_REFERENCE` is not set.
-    NotSet,
-    /// `OXIDE1090_READSB_REFERENCE` is set but is not valid Unicode.
-    NotUnicode,
+    /// The environment variable `var` is not set.
+    NotSet {
+        /// The name of the environment variable.
+        var: &'static str,
+    },
+    /// The environment variable `var` is set but is not valid Unicode.
+    NotUnicode {
+        /// The name of the environment variable.
+        var: &'static str,
+    },
     /// `path` could not be read (does not exist, permission denied, ...).
     /// `message` is the underlying `io::Error`'s rendered text, captured
     /// as a `String` since `io::Error` itself is neither `Clone` nor
@@ -82,18 +91,34 @@ pub enum ReferenceError {
         /// The path that is not executable.
         path: PathBuf,
     },
+    /// `path` exists but is not a directory, though one was required.
+    NotADirectory {
+        /// The path that is not a directory.
+        path: PathBuf,
+    },
+    /// `path` exists but is not a regular file, though one was required.
+    NotAFile {
+        /// The path that is not a regular file.
+        path: PathBuf,
+    },
 }
 
 impl fmt::Display for ReferenceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotSet => write!(f, "{ENV_VAR} is not set"),
-            Self::NotUnicode => write!(f, "{ENV_VAR} is not valid Unicode"),
+            Self::NotSet { var } => write!(f, "{var} is not set"),
+            Self::NotUnicode { var } => write!(f, "{var} is not valid Unicode"),
             Self::NotFound { path, message } => {
-                write!(f, "reading reference binary {}: {message}", path.display())
+                write!(f, "reading {}: {message}", path.display())
             }
             Self::NotExecutable { path } => {
-                write!(f, "reference binary {} is not executable", path.display())
+                write!(f, "{} is not executable", path.display())
+            }
+            Self::NotADirectory { path } => {
+                write!(f, "{} is not a directory", path.display())
+            }
+            Self::NotAFile { path } => {
+                write!(f, "{} is not a regular file", path.display())
             }
         }
     }
@@ -176,14 +201,20 @@ mod tests {
     #[test]
     fn display_messages_are_non_empty_and_distinct() {
         let variants = [
-            ReferenceError::NotSet,
-            ReferenceError::NotUnicode,
+            ReferenceError::NotSet { var: ENV_VAR },
+            ReferenceError::NotUnicode { var: ENV_VAR },
             ReferenceError::NotFound {
                 path: PathBuf::from("/tmp/missing"),
                 message: "not found".to_owned(),
             },
             ReferenceError::NotExecutable {
                 path: PathBuf::from("/tmp/not-executable"),
+            },
+            ReferenceError::NotADirectory {
+                path: PathBuf::from("/tmp/not-a-directory"),
+            },
+            ReferenceError::NotAFile {
+                path: PathBuf::from("/tmp/not-a-file"),
             },
         ];
         let rendered: Vec<String> = variants.iter().map(ToString::to_string).collect();

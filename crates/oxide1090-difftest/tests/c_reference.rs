@@ -40,11 +40,10 @@ fn reference_help_usage_and_self_comparison() {
         fs::create_dir_all(&dir).expect("creating a scratch workdir for the reference binary");
         dir
     };
-    let invocation = |flag: &str, workdir: PathBuf| Invocation {
-        args: vec![OsString::from(flag)],
-        stdin: None,
-        timeout: TIMEOUT,
-        workdir,
+    let invocation = |flag: &str, workdir: PathBuf| {
+        let mut invocation = Invocation::new(vec![OsString::from(flag)], workdir);
+        invocation.timeout = TIMEOUT;
+        invocation
     };
 
     let reference = match Reference::from_env() {

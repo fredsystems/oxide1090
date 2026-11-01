@@ -86,6 +86,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxide1090-modes"
+version = "0.1.0"
+dependencies = [
+ "oxide1090-bits",
+ "oxide1090-commb",
+ "oxide1090-crc",
+ "oxide1090-difftest",
+ "oxide1090-icao-filter",
+ "oxide1090-modeac",
+ "oxide1090-modes-message",
+]
+
+[[package]]
 name = "oxide1090-modes-message"
 version = "0.1.0"
 

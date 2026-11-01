@@ -418,6 +418,9 @@ architecture skill.
   - `decodeMovementFieldV0`/`V2`.
 - Also `decodeModeAMessage` as `pub fn decode_mode_a_message(mm: &mut ModesMessage,
   mode_a: u32)`.
+- Add `Decoder::config_mut(&mut self) -> &mut DecodeConfig` (03.8 review decision): the
+  03.11 interpreter applies `decode_dump`'s mid-sequence config directives without losing
+  ICAO filter state. Remove 03.8's temporary `#[expect(dead_code)]` on `decode_ac12_field`.
 - Tests:
   - the 10 non-surface `sdre-rust-adsb-parser` DF17 frames with asserted values, after
     confirming each expected value against `decode_dump` output;
@@ -744,3 +747,31 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
   format reached), 0 mismatches. An f32-for-f64 change produced 1,480 mismatches before it
   was reverted.
 - Tests: workspace 435.
+
+### 03.8
+
+- `oxide1090-modes`:
+  - `DecodeConfig` with its five two-variant enums, and `DecodeStats`;
+  - `Decoder::{new, icao_filter_mut, config, score, decode}`, with `new` seeding the
+    filter with `BADDR`, as `modesInit` does with the default `show_only`;
+  - `fields.rs` (`decode_id13_field`, `decode_ac13_field`, `decode_ac12_field`,
+    `set_squawk_from_id13`);
+  - every DF path, `fixDF17msgtype`, `decode_return` as a `ControlFlow` helper, the ICAO add,
+    the garbage/MLAT policy, and the DF20/21 `decode_comm_b` call.
+- `Modes.*` read by decode: `fixDF`, `decode_all`, `net_verbatim`, `netIngest`,
+  `garbage_ports` (in `DecodeConfig`), `nfix_crc` (`ErrorCorrection`), and `debug_callsign`
+  (inside Comm-B, through `oxide1090-log`). Nothing else.
+- `score` takes `&[u8; 14]`: C flips the caller's byte 0 while probing DF17 but restores it
+  on every path. Scores follow the code, not the comment.
+- The ES placeholder sets only `metype`. `mesub` is set by the sub-decoders in C, and DF18
+  CF handling is 03.9.
+- Notes for Task 05 wiring:
+  - C seeds the filter with the `--show-only` value. `Decoder::new` always seeds `BADDR`,
+    which never matches a 24-bit address, so only occupancy timing differs. The seed becomes
+    a parameter when the decoder is wired.
+  - The config is otherwise fixed at construction; `config_mut` arrives in 03.9 (review
+    decision).
+- One temporary `#[expect(dead_code)]` (`decode_ac12_field`, first used by 03.9).
+- Smoke differential (`tests/df_smoke.rs`): 13 scenarios, 5,028 non-ES frames, 0
+  mismatches. Eight deliberate mutations were each caught (the DF18 hex-range garbage rule
+  is reachable only in unit tests until 03.9). Tests: 77 unit tests; workspace 513.

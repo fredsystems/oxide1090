@@ -93,6 +93,7 @@ table in the same commit.
 | `oxide1090-modeac`        | Mode A/C: const Mode A to Mode C altitude tables (`mode_a_to_mode_c`/`mode_c_to_mode_a`), Mode A index packing, squawk conversion.          |
 | `oxide1090-commb`         | Comm-B BDS inference and decoding: `decode_comm_b` scores nine candidate registers and stores the winner; port of `comm_b.c`.               |
 | `oxide1090-modes-message` | The decoded `ModesMessage` (readsb `struct modesMessage`), its C enums with `as_c`, `NavModes`, and `AIS_CHARSET`.                          |
+| `oxide1090-modes`         | Mode S frame-level decode: `Decoder` owns the CRC tables and ICAO filter; `decode` = `decodeModesMessage`, `score` = `scoreModesMessage`.   |
 
 ### Architecture, in one paragraph
 
@@ -330,6 +331,22 @@ Quick reference for what exists today:
   `c-dump` feature (dev-dependencies only) adds `c_dump::render_fields`, which prints a message as
   the C harnesses' field dump (with a glibc-exact `%a` formatter, `format_hex_float`), for
   differential tests.
+- **`oxide1090-modes`** -- depends on `oxide1090-bits`, `oxide1090-commb`, `oxide1090-crc`,
+  `oxide1090-icao-filter`, `oxide1090-modeac`, and `oxide1090-modes-message`: the frame-level
+  half of readsb's `mode_s.c`. `Decoder::new(ErrorCorrection, DecodeConfig)` builds the CRC tables
+  eagerly and seeds the ICAO filter as `modesInit` does (`BADDR`); it owns both.
+  `Decoder::decode(&mut ModesMessage, &mut DecodeStats) -> DecodeResult` is
+  `decodeModesMessage`: per-DF CRC handling (address/parity, DF11 IID rules, DF17/18 diagnose and
+  fix with the "address bits changed" filter rule), `fixDF17msgtype`, the `decode_all` control
+  flow, the field decoding of every format (DF20/21 call `decode_comm_b`), the ICAO filter add,
+  and the MLAT/garbage policy. `Decoder::score(&[u8; 14], validbits) -> i32` is
+  `scoreModesMessage` (C's scores, not its comment's). `DecodeConfig` holds the five `Modes.*`
+  switches decode reads as enums (`FixDf`, `DecodeAll`, `NetVerbatim`, `NetIngest`,
+  `GarbagePorts`), with readsb's defaults; `Modes.nfix_crc` is the `ErrorCorrection`. It is fixed at
+  construction. `DecodeStats` carries `cpr_filtered`, written only by the extended squitter
+  decoder. DF17/18 call a placeholder that sets `metype`; the sub-decoders and `decodeModeAMessage`
+  are Task 03.9. Checked against `decode_dump` for the non-extended-squitter formats
+  (`tests/df_smoke.rs`).
 
 ---
 

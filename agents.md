@@ -94,6 +94,7 @@ table in the same commit.
 | `oxide1090-commb`         | Comm-B BDS inference and decoding: `decode_comm_b` scores nine candidate registers and stores the winner; port of `comm_b.c`.               |
 | `oxide1090-modes-message` | The decoded `ModesMessage` (readsb `struct modesMessage`), its C enums with `as_c`, `NavModes`, and `AIS_CHARSET`.                          |
 | `oxide1090-modes`         | Mode S frame-level decode: `Decoder` owns the CRC tables and ICAO filter; `decode` = `decodeModesMessage`, `score` = `scoreModesMessage`.   |
+| `oxide1090-cpr`           | Compact Position Reporting: global `decode_cpr_airborne`/`decode_cpr_surface`, local `decode_cpr_relative`; port of `cpr.c`.                |
 
 ### Architecture, in one paragraph
 
@@ -347,6 +348,18 @@ Quick reference for what exists today:
   decoder. DF17/18 call a placeholder that sets `metype`; the sub-decoders and `decodeModeAMessage`
   are Task 03.9. Checked against `decode_dump` for the non-extended-squitter formats
   (`tests/df_smoke.rs`).
+- **`oxide1090-cpr`** -- depends only on `oxide1090-conv`: the port of readsb's `cpr.c`.
+  `decode_cpr_airborne(even_lat, even_lon, odd_lat, odd_lon, latest: CprParity)` and
+  `decode_cpr_surface(reflat, reflon, ..)` are the global decodes of an even/odd pair;
+  `decode_cpr_relative(reflat, reflon, lat, lon, parity, kind: CprKind)` is the local decode of one
+  message. Each returns `Result<(f64, f64), CprError>`: C writes its outputs only on success, so
+  `CprError::Retry` (C `-1`) and `CprError::BadData` (C `-2`, global only) carry nothing else, and
+  `as_c` gives the C code. Fields are `u32` (what `ModesMessage` holds) reinterpreted as C's `int`,
+  so a field past 17 bits behaves as in C. The NL function is C's threshold ladder, ported
+  literally (strict `<`, NaN gives 1); pure `f64` with only `floor`, `%` (`fmod`), and `abs`, no
+  fused multiply-add, so results are bit-exact with C (`tests/c_sweep.rs` sends a million inputs
+  through `cpr_sweep`). `(int)` of a non-finite or out-of-range double returns `i32::MIN`, as
+  x86-64 does. No reference-position selection or range checks (tracking, Task 06).
 
 ---
 

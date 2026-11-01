@@ -604,6 +604,27 @@ decoding.
 
 **Stop:** report.
 
+### 03.17 — Cleanup: per-architecture C float-to-int casts in CPR (after rebase)
+
+Surfaced in 03.10 review. `cpr.c` casts `floor(...)` results to `int`, which C leaves
+undefined for NaN and out-of-range values (reachable with NaN or infinite reference
+positions). `oxide1090-cpr` hard-codes the x86_64 result (`i32::MIN`, as `cvttsd2si`
+gives). That contradicts PLAN_02's decision to reproduce each architecture's behaviour:
+aarch64 saturates, and NaN gives 0. The shared helper `oxide1090-cparse::c_double_to_i32_trunc`
+lives on Task 02's branch and is only reachable after the rebase.
+
+**Scope:** `crates/oxide1090-cpr/**`, `Cargo.lock`.
+
+**What:** replace the private truncating helper with
+`oxide1090_cparse::c_double_to_i32_trunc` (new dependency on the foundation crate
+`oxide1090-cparse`, allowed by the layer rules). Keep the x86_64 test pin and add an
+aarch64 cfg-gated expectation.
+
+**Verification:** `cargo xtask ci`; `tests/c_sweep.rs` still at 0 mismatches.
+
+**Scheduling:** after Task 02 merges and `task-03/decode` is rebased onto `main`, before
+03.15.
+
 ### 03.16 — Completion bookkeeping
 
 **Scope:** this document, `Documents/MASTER_PLAN.md`.
@@ -803,3 +824,24 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
   scope already covers it.
 - Two stale "arrives in 03.9" doc lines were fixed during review.
 - Tests: workspace 624.
+
+### 03.10
+
+- `oxide1090-cpr`: `decode_cpr_airborne`, `decode_cpr_surface`, and `decode_cpr_relative`
+  returning `Result<(f64, f64), CprError>` (C writes its out-parameters only on success),
+  with `CprParity`, `CprKind`, and `CprError::{Retry, BadData}` (`as_c()`).
+- The public fields are `u32`, as in `ModesMessage`, and are reinterpreted bit-for-bit as
+  C's `int`, so out-of-range fields behave as in C.
+- Audit correction: surface `BadData` does fire, with fields wider than 17 bits.
+- `cprNLFunction` is ported as C's literal ladder. Rust's f64 `%` is `fmod`, checked.
+  There are four scoped `#[expect(clippy::suboptimal_flops)]`.
+- C's `(int) floor(...)` on NaN or out-of-range values is hard-coded to the x86_64 result;
+  cleanup 03.17 makes it per-architecture after the rebase.
+- Tests:
+  - all 55 `cprtests.c` vectors (80 checks), with C's tolerance and also bit-exact;
+  - the three sdre pairs, bit-exact;
+  - all 58 NL thresholds with their neighbours;
+  - `tests/c_sweep.rs`: 1,000,000 inputs through `cpr_sweep`, 0 mismatches. Mutations were
+    caught apart from one equivalent mutant; a missed threshold `<=` is covered by the
+    exact-threshold unit test.
+  - Workspace: 651 tests.

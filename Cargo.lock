@@ -51,6 +51,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxide1090-cpr"
+version = "0.1.0"
+dependencies = [
+ "oxide1090-conv",
+ "oxide1090-difftest",
+]
+
+[[package]]
 name = "oxide1090-crc"
 version = "0.1.0"
 dependencies = [

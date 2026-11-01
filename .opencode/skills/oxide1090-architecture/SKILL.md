@@ -100,7 +100,8 @@ out. No sockets, no files, no threads.
 
 `oxide1090-crc` (Task 03.3, exists), `oxide1090-icao-filter` (Task 03.4, exists),
 `oxide1090-modeac` (Task 03.5, exists), `oxide1090-modes-message` (Task 03.6,
-exists), `oxide1090-commb` (Task 03.7, exists), `oxide1090-modes` (Tasks 03.8-03.9, exists), `oxide1090-cpr`.
+exists), `oxide1090-commb` (Task 03.7, exists), `oxide1090-modes` (Tasks 03.8-03.9, exists),
+`oxide1090-cpr` (Task 03.10, exists).
 
 **Decode-layer dependency DAG.** The leaves `oxide1090-bits` (a foundation),
 `oxide1090-crc`, `oxide1090-icao-filter`, `oxide1090-modeac`, and

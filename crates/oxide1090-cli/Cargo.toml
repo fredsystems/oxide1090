@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 oxide1090-conv = { workspace = true }
+oxide1090-cparse = { workspace = true }
 
 [dev-dependencies]
 oxide1090-difftest = { workspace = true }

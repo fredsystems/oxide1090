@@ -29,6 +29,9 @@
 //! [`Console`], and the environment's `POSIXLY_CORRECT` is supplied by the
 //! caller as an [`Ordering`].
 //!
+//! What each option does to the [`Config`] is [`parse_opt`], readsb's `parse_opt`: it is handed to
+//! [`argp_parse`] as the handler.
+//!
 //! # Examples
 //!
 //! ```
@@ -46,6 +49,7 @@ mod argp;
 mod config;
 mod console;
 mod getopt;
+mod handlers;
 mod help;
 mod host;
 mod key;
@@ -62,6 +66,7 @@ pub use config::{
 };
 pub use console::{BufferConsole, Console};
 pub use getopt::{Getopt, GetoptEvent, Ordering};
+pub use handlers::parse_opt;
 pub use help::render_help;
 pub use host::{HostLimits, RlimitNofile};
 pub use key::OptionKey;

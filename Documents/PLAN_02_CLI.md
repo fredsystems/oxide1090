@@ -901,3 +901,35 @@ networked `cargo xtask ci` run is owed before the merge.
   first user connector overwrites slot 0.
 - Cleanup 02.16 recorded (rustdoc private-link warning from 02.5).
 - Tests: 437 workspace tests.
+
+### 02.8
+
+- `parse_opt` dispatches 66 of the 67 General-group rows (`--device-type` sits under the
+  General header but goes through `sdrHandleOption`, so it is 02.9's), plus `--debug` (29
+  letters) and `--devel` (39 keywords). New helpers: `handlers/c_conversions.rs` (C
+  narrowing, `nearbyint`, double-to-float) and `handlers/tokenize.rs` (`strsep` on comma).
+- `--filter-DF` truncates its argv element where `strtok_r` writes the first NUL (after the
+  first token), as the audit found; the plan's "first comma" wording was loose.
+- Float-to-int and UB sites (for 02.14's COMPAT_GAPS section).
+  - Float-to-int through `c_double_to_i64_trunc` (x86_64: `INT64_MIN`; aarch64: saturate,
+    NaN -> 0) at `--interactive-ttl` (readsb.c:1801), `--auto-exit` (1824), `--stats-every`
+    (1827), `--range-outline-hours` (1833), `--heatmap` (1853), `--write-state-every`
+    (1883), `--write-json-every` (1895), `--jaero-timeout` (1904), `--json-trace-interval`
+    (1955), and `--devel mlatForceInterval` (2303).
+  - `--stats-every`'s `int64_t` multiply overflows at 1827 (wrapping, matches x86_64; the
+    aarch64 result for 1e30 is unverified).
+  - The `--filter-DF` shift (1770) masks the count mod 32 on both targets.
+  - `--receiver-focus` (2182-2191) reads at most 16 characters.
+  - Implementation-defined narrowing (GCC wraps) is kept: `--freq` (1707), the
+    `(int8_t)atoi` options (1900, 1945, 1948), `--dump-beast` level (1868), and `--devel`
+    `lastStatus` (2206), `afterGroundTransitionHighRes` (2288), `forwardMinMessages` (2309).
+- **C crash found:** a parse failure after `--write-json-globe-index` segfaults inside
+  `cleanup_and_exit` (exit 139, after printing both tail lines; reproduced on the reference
+  binary). oxide1090 exits 1 with identical stderr. Not reproduced: it is a crash, not
+  argument handling. Recorded for COMPAT_GAPS (02.14); the vector shape is excluded from the
+  differential tests with a comment. Raised with the maintainer.
+- For 02.10: `parse_command_line` must pre-seed the viewadsb fields (`viewadsb`, `net`,
+  `net_only`, `interactive`, `quiet`, `net_connector_delay`) before `argp_parse`, as C does.
+  The tests emulate this today.
+- Differential (`HARNESS_STAGE=parse`): 2,988 vectors, 0 mismatches. Two deliberate breaks
+  were each caught. Tests: 491 workspace tests.

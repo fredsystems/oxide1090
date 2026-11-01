@@ -1026,3 +1026,10 @@ networked `cargo xtask ci` run is owed before the merge.
 - The `oxide1090-cli` paragraph in `agents.md` was stale ("no parsing yet") and was updated
   during review.
 - Tests: 669 workspace tests.
+
+### 02.17
+
+- The time-zone fallback note is emitted at `Debug`, once (`maybe_note_fallback`). It is
+  checked again from `set_level`, so a level applied by `init_from_env` after construction
+  still surfaces it. `TZ=UTC` without zoneinfo now matches the reference's stderr shape; with
+  `OXIDE1090_LOG=debug` the reason is still printed.

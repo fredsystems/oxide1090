@@ -52,7 +52,7 @@ pub struct Logger<S: Sink, C: Clock> {
     clock: C,
     timezone: TimeZone,
     priority: PriorityPrefix,
-    warned_fallback: AtomicBool,
+    noted_fallback: AtomicBool,
 }
 
 impl<S: Sink, C: Clock> Logger<S, C> {
@@ -61,9 +61,12 @@ impl<S: Sink, C: Clock> Logger<S, C> {
     /// `priority` decides whether emitted lines carry the journald `<N>`
     /// prefix; the global logger resolves it once at startup (see
     /// [`crate::priority::detect_at_startup`]), and tests inject either
-    /// variant directly. If `timezone.fallback_reason()` is `Some`, this
-    /// emits one `warn!` line describing it immediately (see
-    /// [`Logger::maybe_warn_fallback`]).
+    /// variant directly. If `timezone.fallback_reason()` is `Some` and
+    /// `level` is `Debug` or more verbose, this emits one `debug!` line
+    /// describing it immediately; otherwise the line waits for
+    /// [`Logger::set_level`] to raise the level (see
+    /// [`Logger::maybe_note_fallback`]). glibc falls back to UTC silently,
+    /// so the default level prints nothing.
     #[must_use]
     pub fn new(
         sink: S,
@@ -79,15 +82,21 @@ impl<S: Sink, C: Clock> Logger<S, C> {
             clock,
             timezone,
             priority,
-            warned_fallback: AtomicBool::new(false),
+            noted_fallback: AtomicBool::new(false),
         };
-        logger.maybe_warn_fallback(logger.timezone.fallback_reason());
+        logger.maybe_note_fallback(logger.timezone.fallback_reason());
         logger
     }
 
     /// Sets the active level, used by [`crate::init`] / [`crate::init_from_env`].
+    ///
+    /// The global logger is constructed at the default level, before the
+    /// level from `OXIDE1090_LOG` is known, so this is also where a
+    /// pending time zone fallback note is emitted once the new level
+    /// admits it (see [`Logger::maybe_note_fallback`]).
     pub fn set_level(&self, level: Level) {
         self.level.store(level.severity(), Ordering::Relaxed);
+        self.maybe_note_fallback(self.timezone.fallback_reason());
     }
 
     /// The active level.
@@ -215,9 +224,14 @@ impl<S: Sink, C: Clock> Logger<S, C> {
         )
     }
 
-    /// If `reason` is `Some` and this is the first time it has been
-    /// reported for this `Logger`, emits one non-timestamped `warn!` line
-    /// describing it. A separate, explicit `Option<&FallbackReason>`
+    /// If `reason` is `Some`, [`Level::Debug`] is currently enabled, and
+    /// this is the first time it has been reported for this `Logger`,
+    /// emits one non-timestamped `debug!` line describing it. Below
+    /// `Debug` it emits nothing and does not consume the once-only
+    /// flag, so a later [`Logger::set_level`] can still report it. It is
+    /// not a warning because glibc falls back to UTC silently, and
+    /// oxide1090's stderr must not gain a line the C reference never
+    /// prints. A separate, explicit `Option<&FallbackReason>`
     /// parameter (rather than re-reading `self.timezone` here) so the
     /// gating and wording are unit-testable without needing a real
     /// `TimeZone` that actually fell back -- `oxide1090-tz::TimeZone`
@@ -225,19 +239,22 @@ impl<S: Sink, C: Clock> Logger<S, C> {
     /// `TimeZone::from_env()`, which this crate must not call from a test
     /// (mutating `TZ` safely is not possible without `unsafe`, which is
     /// forbidden workspace-wide).
-    fn maybe_warn_fallback(&self, reason: Option<&FallbackReason>) {
+    fn maybe_note_fallback(&self, reason: Option<&FallbackReason>) {
         let Some(reason) = reason else {
             return;
         };
+        if !self.level_enabled(Level::Debug) {
+            return;
+        }
         if self
-            .warned_fallback
+            .noted_fallback
             .compare_exchange(false, true, Ordering::Relaxed, Ordering::Relaxed)
             .is_err()
         {
             return;
         }
         self.emit(
-            Level::Warn,
+            Level::Debug,
             Timestamp::Plain,
             format_args!("oxide1090-log: local time zone unavailable, using UTC: {reason}"),
         );
@@ -430,32 +447,59 @@ mod tests {
     }
 
     #[test]
-    fn fallback_warning_fires_exactly_once() {
-        let (logger, sink) = logger_at(Level::Info, 0);
+    fn fallback_note_fires_exactly_once_at_debug() {
+        let (logger, sink) = logger_at(Level::Debug, 0);
         assert_eq!(sink.lines(), Vec::<String>::new());
 
-        logger.maybe_warn_fallback(Some(&FallbackReason::TzEmpty));
-        logger.maybe_warn_fallback(Some(&FallbackReason::TzEmpty));
+        logger.maybe_note_fallback(Some(&FallbackReason::TzEmpty));
+        logger.maybe_note_fallback(Some(&FallbackReason::TzEmpty));
         assert_eq!(sink.lines().len(), 1);
         assert!(sink.lines()[0].contains("TZ was empty"));
-        assert!(sink.lines()[0].starts_with("<4>"));
+        assert!(sink.lines()[0].starts_with("<7>"));
     }
 
     #[test]
-    fn no_fallback_reason_never_warns() {
+    fn fallback_note_also_appears_at_trace() {
+        let (logger, sink) = logger_at(Level::Trace, 0);
+        logger.maybe_note_fallback(Some(&FallbackReason::TzEmpty));
+        assert_eq!(sink.lines().len(), 1);
+    }
+
+    #[test]
+    fn fallback_note_is_silent_at_info_and_above() {
+        for level in [Level::Error, Level::Warn, Level::Info] {
+            let (logger, sink) = logger_at(level, 0);
+            logger.maybe_note_fallback(Some(&FallbackReason::TzEmpty));
+            assert_eq!(sink.lines(), Vec::<String>::new(), "level {level:?}");
+        }
+    }
+
+    #[test]
+    fn fallback_note_suppressed_below_debug_is_not_consumed() {
         let (logger, sink) = logger_at(Level::Info, 0);
-        logger.maybe_warn_fallback(None);
+        logger.maybe_note_fallback(Some(&FallbackReason::TzEmpty));
+        assert_eq!(sink.lines(), Vec::<String>::new());
+
+        logger.set_level(Level::Debug);
+        logger.maybe_note_fallback(Some(&FallbackReason::TzEmpty));
+        assert_eq!(sink.lines().len(), 1);
+    }
+
+    #[test]
+    fn no_fallback_reason_never_notes() {
+        let (logger, sink) = logger_at(Level::Debug, 0);
+        logger.maybe_note_fallback(None);
         assert_eq!(sink.lines(), Vec::<String>::new());
     }
 
     #[test]
-    fn construction_with_a_non_fallback_timezone_never_warns() {
+    fn construction_with_a_non_fallback_timezone_never_notes() {
         // `TimeZone::from_env()` is the only public way to produce a
         // `TimeZone` whose `fallback_reason()` is `Some`; reaching it
         // deterministically from a unit test would require mutating the
         // process's `TZ` environment variable, which needs `unsafe` in
         // the 2024 edition and is forbidden workspace-wide. `Logger::new`'s
-        // call to `maybe_warn_fallback` at construction is covered end to
+        // call to `maybe_note_fallback` at construction is covered end to
         // end here for the common (non-fallback) case; the gating and
         // wording for an actual fallback are covered directly above.
         let (_logger, sink) = logger_at(Level::Info, 0);

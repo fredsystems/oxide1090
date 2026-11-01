@@ -203,6 +203,140 @@ where
     }
 }
 
+/// `2^52`: from here up every `f64` is an integer, and below it every
+/// integer-valued `f64` fits an `i64` exactly.
+const TWO_POW_52: f64 = 4_503_599_627_370_496.0;
+
+/// `f64::floor`, evaluated inline.
+///
+/// `f64::floor` is a call into a software routine on a target without
+/// SSE4.1's `roundsd` (the baseline x86-64 build). This is two additions, a
+/// compare and a subtract. The result is bit-for-bit that of `f64::floor`
+/// for every input: NaN (payload and sign included), infinities and values
+/// of magnitude `2^52` or more are returned unchanged, and the sign of a
+/// zero result follows the input (`floor(-0.0)` is `-0.0`, `floor(0.3)` is
+/// `+0.0`, `floor(-0.5)` is `-1.0`).
+///
+/// Below `2^52` adding then subtracting `2^52` (with `x`'s sign, so the sum
+/// stays in `[2^52, 2^53)` in magnitude, where the spacing is exactly 1)
+/// rounds `x` to an integer in the current rounding mode, which is
+/// round-to-nearest-even in every Rust program. That is within one of the
+/// floor, and one is subtracted when it rounded up.
+///
+/// # Examples
+///
+/// ```
+/// use oxide1090_conv::floor_f64;
+///
+/// assert_eq!(floor_f64(2.7), 2.0);
+/// assert_eq!(floor_f64(-2.1), -3.0);
+/// assert_eq!(floor_f64(-0.0).to_bits(), (-0.0_f64).to_bits());
+/// ```
+#[inline]
+#[must_use]
+pub fn floor_f64(x: f64) -> f64 {
+    // The comparison is false for NaN as well as for large values.
+    if x.abs() < TWO_POW_52 {
+        let magic = TWO_POW_52.copysign(x);
+        let rounded = (x + magic) - magic;
+        let floored = if rounded > x { rounded - 1.0 } else { rounded };
+        // Only `-0.0` needs this: `rounded` is `+0.0` for any zero or tiny
+        // negative `x`, and any other `floored` has the sign of `x`.
+        floored.copysign(x)
+    } else {
+        x
+    }
+}
+
+/// `1.5 * 2^52`. Adding it to an `f64` of magnitude below `2^51` leaves the
+/// sum in `[2^52, 2^53)`, where the spacing is exactly 1: the sum is `x`
+/// rounded to an integer (in round-to-nearest-even, the mode of every Rust
+/// program), and the low bits of its mantissa are that integer in two's
+/// complement, since `2^51`, the bias, has none of the low 32 bits set.
+const INTEGER_BIAS: f64 = 6_755_399_441_055_744.0;
+
+/// The low 32 bits of `biased` (a sum with [`INTEGER_BIAS`]) as an `i32`.
+#[inline]
+const fn low_word(biased: f64) -> i32 {
+    let [b0, b1, b2, b3, _, _, _, _] = biased.to_bits().to_le_bytes();
+    i32::from_le_bytes([b0, b1, b2, b3])
+}
+
+/// `floor(x)` converted to `i32`, with no rounding call and no saturating
+/// cast (see [`floor_f64`] for the method).
+///
+/// Equal to converting `f64::floor(x)` with the [`crate::RoundToZero`] range
+/// checks: NaN is [`ConvError::NotANumber`], a floor below `i32::MIN` is
+/// [`ConvError::NegOverflow`] and one above `i32::MAX` is
+/// [`ConvError::PosOverflow`].
+///
+/// # Errors
+///
+/// As above.
+///
+/// # Examples
+///
+/// ```
+/// use oxide1090_conv::{ConvError, floor_f64_to_i32};
+///
+/// assert_eq!(floor_f64_to_i32(-0.5), Ok(-1));
+/// assert_eq!(floor_f64_to_i32(2_147_483_647.9), Ok(i32::MAX));
+/// assert_eq!(floor_f64_to_i32(2_147_483_648.0), Err(ConvError::PosOverflow));
+/// ```
+#[inline]
+pub fn floor_f64_to_i32(x: f64) -> Result<i32, ConvError> {
+    // Both comparisons are false for NaN.
+    if (-2_147_483_648.0..2_147_483_648.0).contains(&x) {
+        let biased = x + INTEGER_BIAS;
+        let rounded = biased - INTEGER_BIAS;
+        // `x` just under `2^31` rounds up to `2^31`, which wraps to
+        // `i32::MIN` in the low word; the wrapping subtraction brings it back
+        // to `i32::MAX`, the floor.
+        Ok(low_word(biased).wrapping_sub(i32::from(rounded > x)))
+    } else if x.is_nan() {
+        Err(ConvError::NotANumber)
+    } else if x < 0.0 {
+        Err(ConvError::NegOverflow)
+    } else {
+        Err(ConvError::PosOverflow)
+    }
+}
+
+/// An integer-valued `f64` converted to `i32`, with no rounding call and no
+/// saturating cast.
+///
+/// The caller promises `x` is already an integer (for example the result of
+/// `floor`, or the sum of two); the result for a fractional `x` is
+/// unspecified (some integer near it). NaN is [`ConvError::NotANumber`] and
+/// an integer outside `i32` is [`ConvError::NegOverflow`] or
+/// [`ConvError::PosOverflow`], as [`crate::RoundToZero`] reports them.
+///
+/// # Errors
+///
+/// As above.
+///
+/// # Examples
+///
+/// ```
+/// use oxide1090_conv::{ConvError, integral_f64_to_i32};
+///
+/// assert_eq!(integral_f64_to_i32(-3.0), Ok(-3));
+/// assert_eq!(integral_f64_to_i32(f64::NAN), Err(ConvError::NotANumber));
+/// ```
+#[inline]
+pub fn integral_f64_to_i32(x: f64) -> Result<i32, ConvError> {
+    // Both comparisons are false for NaN.
+    if (-2_147_483_648.0..2_147_483_648.0).contains(&x) {
+        Ok(low_word(x + INTEGER_BIAS))
+    } else if x.is_nan() {
+        Err(ConvError::NotANumber)
+    } else if x < 0.0 {
+        Err(ConvError::NegOverflow)
+    } else {
+        Err(ConvError::PosOverflow)
+    }
+}
+
 /// Reports overflow for an integer -> float conversion that rounded to
 /// infinity (the source's magnitude exceeded the float type's finite
 /// range), or passes a finite result through unchanged.
@@ -287,9 +421,274 @@ impl ApproxFrom<f64, RoundToNearestEven> for f32 {
 
 #[cfg(test)]
 mod tests {
+    use super::{floor_f64, floor_f64_to_i32, integral_f64_to_i32};
     use crate::{
         ApproxFrom, ConvError, RoundDown, RoundToNearest, RoundToNearestEven, RoundToZero, RoundUp,
     };
+
+    /// xorshift64: a fixed, fast bit-pattern generator.
+    struct XorShift(u64);
+
+    impl XorShift {
+        const fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+    }
+
+    fn assert_floor_matches_std(x: f64) {
+        let expected = x.floor();
+        let actual = floor_f64(x);
+        // NaN compares unequal to itself, so compare bits (which also checks
+        // the sign of zero and the NaN payload).
+        assert_eq!(
+            actual.to_bits(),
+            expected.to_bits(),
+            "floor_f64({x:?}) = {actual:?}, f64::floor = {expected:?}"
+        );
+    }
+
+    /// `x`, its neighbours, and the same for `-x`.
+    fn assert_floor_around(x: f64) {
+        let mut up = x;
+        let mut down = x;
+        for _ in 0..4 {
+            assert_floor_matches_std(up);
+            assert_floor_matches_std(-up);
+            assert_floor_matches_std(down);
+            assert_floor_matches_std(-down);
+            up = up.next_up();
+            down = down.next_down();
+        }
+    }
+
+    #[test]
+    fn floor_f64_special_values() {
+        let nan_with_payload = f64::from_bits(0x7ff8_dead_beef_0001);
+        let negative_nan = f64::from_bits(0xfff8_0000_0000_0123);
+        let signalling_nan = f64::from_bits(0x7ff0_0000_0000_0001);
+        for x in [
+            0.0,
+            -0.0,
+            f64::NAN,
+            nan_with_payload,
+            negative_nan,
+            signalling_nan,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::MAX,
+            f64::MIN,
+            f64::MIN_POSITIVE,
+            -f64::MIN_POSITIVE,
+            f64::EPSILON,
+            -f64::EPSILON,
+            0.3,
+            -0.3,
+            0.5,
+            -0.5,
+            1.0,
+            -1.0,
+            2.7,
+            -2.7,
+        ] {
+            assert_floor_matches_std(x);
+        }
+        assert_eq!(floor_f64(-0.0).to_bits(), (-0.0_f64).to_bits());
+        assert_eq!(floor_f64(0.3).to_bits(), 0.0_f64.to_bits());
+        assert_eq!(floor_f64(-0.5).to_bits(), (-1.0_f64).to_bits());
+        assert_eq!(floor_f64(-1e-300).to_bits(), (-1.0_f64).to_bits());
+    }
+
+    #[test]
+    fn floor_f64_around_zero_one_and_half() {
+        for x in [0.5, 1.0, 1.5, 2.0, 0.0] {
+            assert_floor_around(x);
+        }
+        // `0.5` and `1.0` exactly, one ulp either side, and the same negated.
+        for x in [0.5_f64, 1.0] {
+            assert_floor_matches_std(x.next_up());
+            assert_floor_matches_std(x.next_down());
+            assert_floor_matches_std((-x).next_up());
+            assert_floor_matches_std((-x).next_down());
+        }
+    }
+
+    #[test]
+    fn floor_f64_subnormals_and_their_extremes() {
+        let smallest = f64::from_bits(1);
+        let largest = f64::from_bits(0x000f_ffff_ffff_ffff);
+        for x in [smallest, largest, f64::MIN_POSITIVE] {
+            assert_floor_around(x);
+            assert_floor_matches_std(x);
+            assert_floor_matches_std(-x);
+        }
+        assert_eq!(floor_f64(smallest).to_bits(), 0.0_f64.to_bits());
+        assert_eq!(floor_f64(-smallest).to_bits(), (-1.0_f64).to_bits());
+    }
+
+    #[test]
+    fn floor_f64_at_two_to_the_fifty_two_boundary() {
+        let boundary = 4_503_599_627_370_496.0_f64;
+        for x in [
+            boundary,
+            boundary / 2.0,
+            boundary * 2.0,
+            boundary - 0.5,
+            boundary - 1.0,
+            boundary + 1.0,
+            boundary + 2.0,
+            9_007_199_254_740_992.0,
+        ] {
+            assert_floor_around(x);
+        }
+        // Below 2^52 the spacing is a half, so the fractional neighbours matter.
+        for step in 0..64_u64 {
+            let x = f64::from_bits(boundary.to_bits() - step);
+            assert_floor_matches_std(x);
+            assert_floor_matches_std(-x);
+            let y = f64::from_bits(boundary.to_bits() + step);
+            assert_floor_matches_std(y);
+            assert_floor_matches_std(-y);
+        }
+    }
+
+    #[test]
+    fn floor_f64_at_the_i32_and_i64_edges() {
+        for x in [
+            2_147_483_647.0,
+            2_147_483_648.0,
+            -2_147_483_648.0,
+            -2_147_483_649.0,
+            4_294_967_296.0,
+            9_223_372_036_854_775_808.0,
+            -9_223_372_036_854_775_808.0,
+        ] {
+            assert_floor_around(x);
+        }
+    }
+
+    #[test]
+    fn floor_f64_matches_std_on_ten_million_random_bit_patterns() {
+        let mut rng = XorShift(0x9E37_79B9_7F4A_7C15);
+        for _ in 0..10_000_000 {
+            assert_floor_matches_std(f64::from_bits(rng.next()));
+        }
+    }
+
+    #[test]
+    fn floor_f64_matches_std_on_random_values_in_the_exact_range() {
+        let mut rng = XorShift(0xD1B5_4A32_D192_ED03);
+        for _ in 0..2_000_000 {
+            // Uniform fractions of a few magnitudes, both signs, so the
+            // truncating branch (|x| < 2^52) is hit as often as the passthrough.
+            let bits = rng.next();
+            let mantissa = f64::from_bits(0x3ff0_0000_0000_0000 | (bits >> 12)) - 1.0;
+            let scale = match bits & 7 {
+                0 => 1.0,
+                1 => 7.5,
+                2 => 1_000.0,
+                3 => 131_072.0,
+                4 => 1e9,
+                _ => 4e15,
+            };
+            let signed = if bits & 8 == 0 { mantissa } else { -mantissa };
+            assert_floor_matches_std(signed * scale);
+        }
+    }
+
+    #[test]
+    fn floor_f64_to_i32_matches_floor_then_round_to_zero() {
+        let mut rng = XorShift(0x2545_F491_4F6C_DD1D);
+        let mut values = vec![
+            f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            0.0,
+            -0.0,
+            0.5,
+            -0.5,
+            2_147_483_647.0,
+            2_147_483_647.5,
+            2_147_483_647.999_999,
+            2_147_483_648.0,
+            -2_147_483_648.0,
+            -2_147_483_648.000_001,
+            -2_147_483_648.5,
+            -2_147_483_649.0,
+            1e30,
+            -1e30,
+        ];
+        for _ in 0..1_000_000 {
+            values.push(f64::from_bits(rng.next()));
+            // Uniform over a range a little wider than `i32`.
+            let fraction = f64::from_bits(0x3ff0_0000_0000_0000 | (rng.next() >> 12)) - 1.0;
+            values.push(fraction.mul_add(4_400_000_000.0, -2_200_000_000.0));
+        }
+        for x in values {
+            let expected = <i32 as ApproxFrom<f64, RoundToZero>>::approx_from(x.floor());
+            assert_eq!(floor_f64_to_i32(x), expected, "floor_f64_to_i32({x:?})");
+        }
+    }
+
+    #[test]
+    fn integral_f64_to_i32_matches_round_to_zero_on_integral_input() {
+        let mut rng = XorShift(0x1234_5678_9ABC_DEF1);
+        let mut values = vec![
+            f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            0.0,
+            -0.0,
+            -3.0,
+            2_147_483_647.0,
+            2_147_483_648.0,
+            -2_147_483_648.0,
+            -2_147_483_649.0,
+            1e30,
+            -1e30,
+        ];
+        for _ in 0..1_000_000 {
+            // Random patterns are mostly huge, tiny or NaN; flooring keeps
+            // them integral (a huge finite value already is).
+            values.push(f64::from_bits(rng.next()).floor());
+            let fraction = f64::from_bits(0x3ff0_0000_0000_0000 | (rng.next() >> 12)) - 1.0;
+            values.push(fraction.mul_add(4_400_000_000.0, -2_200_000_000.0).floor());
+        }
+        for x in values {
+            let expected = <i32 as ApproxFrom<f64, RoundToZero>>::approx_from(x);
+            assert_eq!(
+                integral_f64_to_i32(x),
+                expected,
+                "integral_f64_to_i32({x:?})"
+            );
+        }
+    }
+
+    #[test]
+    fn floor_to_i32_errors_name_the_direction() {
+        assert_eq!(floor_f64_to_i32(f64::NAN), Err(ConvError::NotANumber));
+        assert_eq!(
+            floor_f64_to_i32(-2_147_483_648.5),
+            Err(ConvError::NegOverflow)
+        );
+        assert_eq!(
+            floor_f64_to_i32(2_147_483_648.0),
+            Err(ConvError::PosOverflow)
+        );
+        assert_eq!(floor_f64_to_i32(-2_147_483_648.0), Ok(i32::MIN));
+        assert_eq!(floor_f64_to_i32(2_147_483_647.9), Ok(i32::MAX));
+        assert_eq!(integral_f64_to_i32(f64::NAN), Err(ConvError::NotANumber));
+        assert_eq!(
+            integral_f64_to_i32(-2_147_483_649.0),
+            Err(ConvError::NegOverflow)
+        );
+        assert_eq!(
+            integral_f64_to_i32(f64::INFINITY),
+            Err(ConvError::PosOverflow)
+        );
+    }
 
     #[test]
     fn every_scheme_handles_ties_as_documented() {

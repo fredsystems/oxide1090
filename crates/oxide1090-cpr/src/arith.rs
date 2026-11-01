@@ -21,9 +21,19 @@
 // All rights reserved. (BSD-style terms, as in readsb's cpr.c.)
 
 //! The integer and floating-point helpers of `cpr.c`: the always-positive
-//! modulo operations and C's wrap of a field into `int`. C's `(int)` of a
-//! `double` is `oxide1090_cparse::c_double_to_i32_trunc`, which reproduces
-//! the target's result for NaN and out-of-range values.
+//! modulo operations, C's wrap of a field into `int`, and C's `(int)` of a
+//! `double` that has been through `floor`.
+//!
+//! The in-range conversions are inline (`oxide1090_conv`), because on the
+//! baseline x86-64 target `f64::floor` and `f64::trunc` are library calls
+//! that C's compiler inlines. NaN and out-of-range values are undefined in C
+//! and take the cold path through `oxide1090_cparse::c_double_to_i32_trunc`,
+//! which reproduces the target's result.
+
+use oxide1090_conv::{floor_f64, floor_f64_to_i32, integral_f64_to_i32};
+use oxide1090_cparse::c_double_to_i32_trunc;
+
+use crate::fmod::fmod;
 
 /// The CPR field range: latitude and longitude are 17 bits, so a field divided
 /// by this is a fraction of a cell (C's literal `131072`).
@@ -38,6 +48,23 @@ pub(crate) const fn c_int(raw: u32) -> i32 {
     i32::from_ne_bytes(raw.to_ne_bytes())
 }
 
+/// C's `(int) floor(x)`.
+///
+/// NaN and a floor outside `i32` are undefined behaviour in C; they give the
+/// target's result (see [`c_double_to_i32_trunc`]).
+pub(crate) fn c_floor_int(x: f64) -> i32 {
+    floor_f64_to_i32(x).unwrap_or_else(|_| c_double_to_i32_trunc(floor_f64(x)))
+}
+
+/// C's `(int) x` for an `x` that is already integral (a `floor`, or the sum of
+/// two).
+///
+/// NaN and a value outside `i32` are undefined behaviour in C; they give the
+/// target's result (see [`c_double_to_i32_trunc`]).
+pub(crate) fn c_integral_int(x: f64) -> i32 {
+    integral_f64_to_i32(x).unwrap_or_else(|_| c_double_to_i32_trunc(x))
+}
+
 /// C's `cprModInt`: `a % b`, made non-negative by adding `b`.
 pub(crate) const fn mod_int(a: i32, b: i32) -> i32 {
     let res = a % b;
@@ -46,16 +73,17 @@ pub(crate) const fn mod_int(a: i32, b: i32) -> i32 {
 
 /// C's `cprModDouble`: `fmod(a, b)`, made non-negative by adding `b`.
 ///
-/// Rust's `%` on `f64` is C's `fmod` (the result is exact, with the sign of
-/// `a`, and `fmod(-0.0, b)` is `-0.0`).
+/// [`fmod`] is C's `fmod` bit-for-bit (the result is exact, with the sign of
+/// `a`, and `fmod(-0.0, b)` is `-0.0`), evaluated inline for the small
+/// quotients CPR produces.
 pub(crate) fn mod_double(a: f64, b: f64) -> f64 {
-    let res = a % b;
+    let res = fmod(a, b);
     if res < 0.0 { res + b } else { res }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{c_int, mod_double, mod_int};
+    use super::{c_floor_int, c_int, c_integral_int, mod_double, mod_int};
 
     #[test]
     fn mod_int_is_never_negative() {
@@ -76,6 +104,47 @@ mod tests {
         assert_eq!(mod_double(-6.0, 6.0).to_bits(), (-0.0_f64).to_bits());
         assert!(mod_double(f64::INFINITY, 6.0).is_nan());
         assert_eq!(mod_double(3.0, f64::INFINITY).to_bits(), 3.0_f64.to_bits());
+    }
+
+    #[test]
+    fn c_floor_int_floors_then_converts() {
+        assert_eq!(c_floor_int(2.9), 2);
+        assert_eq!(c_floor_int(-0.5), -1);
+        assert_eq!(c_floor_int(-3.0), -3);
+        assert_eq!(c_floor_int(2_147_483_647.9), i32::MAX);
+        assert_eq!(c_floor_int(-2_147_483_648.0), i32::MIN);
+    }
+
+    #[test]
+    fn c_integral_int_converts_an_integral_value() {
+        assert_eq!(c_integral_int(2.0), 2);
+        assert_eq!(c_integral_int(-3.0), -3);
+        assert_eq!(c_integral_int(f64::from(i32::MAX)), i32::MAX);
+        assert_eq!(c_integral_int(f64::from(i32::MIN)), i32::MIN);
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn out_of_range_and_nan_give_the_x86_64_value() {
+        for x in [2_147_483_648.0, -2_147_483_649.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(c_floor_int(x), i32::MIN, "{x}");
+            assert_eq!(c_integral_int(x), i32::MIN, "{x}");
+        }
+    }
+
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn out_of_range_saturates_and_nan_is_zero_on_aarch64() {
+        for x in [2_147_483_648.0, f64::INFINITY] {
+            assert_eq!(c_floor_int(x), i32::MAX, "{x}");
+            assert_eq!(c_integral_int(x), i32::MAX, "{x}");
+        }
+        for x in [-2_147_483_649.0, f64::NEG_INFINITY] {
+            assert_eq!(c_floor_int(x), i32::MIN, "{x}");
+            assert_eq!(c_integral_int(x), i32::MIN, "{x}");
+        }
+        assert_eq!(c_floor_int(f64::NAN), 0);
+        assert_eq!(c_integral_int(f64::NAN), 0);
     }
 
     #[test]

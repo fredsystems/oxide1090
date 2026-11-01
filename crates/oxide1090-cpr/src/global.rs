@@ -23,9 +23,9 @@
 //! The global decodes of `cpr.c`: `decodeCPRairborne` and `decodeCPRsurface`,
 //! which resolve a position from an even and an odd message together.
 
-use oxide1090_cparse::c_double_to_i32_trunc;
+use oxide1090_conv::floor_f64;
 
-use crate::arith::{CPR_SCALE, c_int, mod_int};
+use crate::arith::{CPR_SCALE, c_floor_int, c_int, mod_int};
 use crate::types::{CprError, CprKind, CprParity};
 use crate::zone::{dlon, n, nl};
 
@@ -55,7 +55,7 @@ fn candidates(
     let lon1 = f64::from(c_int(odd_lon));
 
     // Compute the Latitude Index "j"
-    let j = c_double_to_i32_trunc(((59.0 * lat0 - 60.0 * lat1) / CPR_SCALE + 0.5).floor());
+    let j = c_floor_int((59.0 * lat0 - 60.0 * lat1) / CPR_SCALE + 0.5);
     let rlat0 = dlat0 * (f64::from(mod_int(j, 60)) + lat0 / CPR_SCALE);
     let rlat1 = dlat1 * (f64::from(mod_int(j, 59)) + lat1 / CPR_SCALE);
     Candidates {
@@ -87,8 +87,8 @@ fn longitude(c: &Candidates, latest: CprParity, kind: CprKind) -> Result<(f64, f
     };
     let zones = nl(rlat);
     let ni = n(rlat, latest);
-    let m = c_double_to_i32_trunc(
-        (((c.lon0 * f64::from(zones - 1)) - (c.lon1 * f64::from(zones))) / CPR_SCALE + 0.5).floor(),
+    let m = c_floor_int(
+        ((c.lon0 * f64::from(zones - 1)) - (c.lon1 * f64::from(zones))) / CPR_SCALE + 0.5,
     );
     let rlon = dlon(rlat, latest, kind) * (f64::from(mod_int(m, ni)) + own_lon / CPR_SCALE);
     Ok((rlat, rlon))
@@ -100,7 +100,7 @@ fn longitude(c: &Candidates, latest: CprParity, kind: CprKind) -> Result<(f64, f
     reason = "C evaluates these as a separate multiply and add; mul_add would fuse them and change the result bits"
 )]
 fn renormalise(rlon: f64) -> f64 {
-    rlon - ((rlon + 180.0) / 360.0).floor() * 360.0
+    rlon - floor_f64((rlon + 180.0) / 360.0) * 360.0
 }
 
 /// Decodes an airborne position from an even and an odd message (C's
@@ -241,7 +241,7 @@ pub fn decode_cpr_surface(
     // latitude case, all four quadrants are valid. If reflon is more than 45
     // degrees away, move some multiple of 90 degrees towards it. This might
     // move us outside (-180..+180); the renormalisation fixes that.
-    rlon += ((reflon - rlon + 45.0) / 90.0).floor() * 90.0;
+    rlon += floor_f64((reflon - rlon + 45.0) / 90.0) * 90.0;
 
     Ok((rlat, renormalise(rlon)))
 }

@@ -26,6 +26,12 @@
 //! C readsb (built with `-std=c11`, where GCC does not contract either); the
 //! differential test `tests/c_sweep.rs` checks that over a million inputs.
 //!
+//! `floor` and the conversion of its result to `int` are the inline,
+//! bit-exact `oxide1090_conv::floor_f64` family rather than `f64::floor`,
+//! which is a library call on the baseline x86-64 target. C's undefined
+//! `(int)` of NaN or an out-of-range value is `oxide1090_cparse`'s
+//! per-architecture result.
+//!
 //! Choosing the reference position, range checks against a receiver, and speed
 //! checks are the tracker's business, not this crate's.
 //!
@@ -42,6 +48,7 @@
 //! ```
 
 mod arith;
+mod fmod;
 mod global;
 mod relative;
 mod types;

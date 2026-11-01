@@ -23,9 +23,9 @@
 //! The local decode of `cpr.c`: `decodeCPRrelative`, which resolves a single
 //! message against a reference position.
 
-use oxide1090_cparse::c_double_to_i32_trunc;
+use oxide1090_conv::floor_f64;
 
-use crate::arith::{CPR_SCALE, c_int, mod_double};
+use crate::arith::{CPR_SCALE, c_int, c_integral_int, mod_double};
 use crate::types::{CprError, CprKind, CprParity};
 use crate::zone::dlon;
 
@@ -88,9 +88,9 @@ pub fn decode_cpr_relative(
     };
 
     // Compute the Latitude Index "j"
-    let j = c_double_to_i32_trunc(
-        (reflat / air_dlat).floor()
-            + (0.5 + mod_double(reflat, air_dlat) / air_dlat - fractional_lat).floor(),
+    let j = c_integral_int(
+        floor_f64(reflat / air_dlat)
+            + floor_f64(0.5 + mod_double(reflat, air_dlat) / air_dlat - fractional_lat),
     );
     let mut rlat = air_dlat * (f64::from(j) + fractional_lat);
     if rlat >= 270.0 {
@@ -111,9 +111,9 @@ pub fn decode_cpr_relative(
 
     // Compute the Longitude Index "m"
     let air_dlon = dlon(rlat, parity, kind);
-    let m = c_double_to_i32_trunc(
-        (reflon / air_dlon).floor()
-            + (0.5 + mod_double(reflon, air_dlon) / air_dlon - fractional_lon).floor(),
+    let m = c_integral_int(
+        floor_f64(reflon / air_dlon)
+            + floor_f64(0.5 + mod_double(reflon, air_dlon) / air_dlon - fractional_lon),
     );
     let mut rlon = air_dlon * (f64::from(m) + fractional_lon);
     if rlon > 180.0 {

@@ -1154,3 +1154,31 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
   derived by hand from cparse's documented behaviour and are not yet run (no aarch64 host),
   so they are owed with the first aarch64 CI run. The 1,000,000-case sweep stays at 0
   mismatches.
+
+### 03.22
+
+- `oxide1090-conv` gains `floor_f64` and `floor_f64_to_i32`, which are bit-for-bit
+  `f64::floor` and C's `(int) floor(x)` without a libm call or `as`: round through `±2^52`,
+  correct, `copysign` for the sign of zero. It also gains `integral_f64_to_i32`. All are
+  tested against `floor` on 10,000,000 random bit patterns plus edge sets.
+- Deviation: the plan's truncate-through-`as` design was measured slower (saturation
+  fix-ups), so the `2^52` rounding form was used.
+- `oxide1090-cpr`:
+  - every `floor` and `(int) floor` goes through these, with `c_double_to_i32_trunc` (03.17)
+    on the error path for the per-architecture results;
+  - a crate-private exact `fmod` (`src/fmod.rs`) computes an integer remainder of the
+    mantissas scaled by a power of two, and falls back to `%` outside its safe range;
+  - the `fmod` is bit-for-bit against `%` on 5,000,000 pairs plus edge sets.
+- A Dekker-product `fmod` was implemented and found exact but slower, because CPR's divisors
+  have full 53-bit mantissas.
+- `tests/c_sweep.rs`: 0 mismatches. Tests: workspace 1,150.
+
+| Bench ID | 03.14 Rust | New Rust | C (same set) | New Rust/C |
+| --- | --- | --- | --- | --- |
+| `decode_cpr_airborne` | 17.272 | 14.831 | 15.714 | 0.944 |
+| `decode_cpr_surface` | 22.614 | 18.948 | 19.150 | 0.990 |
+| `decode_cpr_relative` | 30.194 | 20.819 | 20.274 | 1.027 |
+
+- The host was loaded (load average 4-9); a second set gave 0.953 / 1.001 / 1.047.
+  `decode_cpr_relative` stays 3-5% above C, raised with the maintainer (options: accept,
+  trim the NL call path, or raise the x86-64 baseline to v2/SSE4.1).

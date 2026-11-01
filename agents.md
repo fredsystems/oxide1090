@@ -67,6 +67,7 @@ table in the same commit.
 | `oxide1090-cparse`   | C-locale `strtol`/`strtoul`/`strtod`/`atoi`/`atof` over `&[u8]`, matching glibc, plus the C float-to-int casts.                             |
 | `oxide1090-cli`      | readsb's option tables (`readsb`/`viewadsb` personalities) and the byte-exact `--help`/`--usage` text generated from them.                  |
 | `oxide1090`          | The `oxide1090` binary (`readsb` drop-in; `viewadsb` personality from `argv[0]`): `main` up to `configAfterParse`, `--snip`, `--structs`.   |
+| `oxide1090-bits`     | Mode S bit-field extraction (`getbit`/`getbits`, const-generic and runtime), ME/MB field and message-length helpers.                        |
 
 ### Architecture, in one paragraph
 
@@ -246,6 +247,12 @@ Quick reference for what exists today:
   call `modesInit`, it logs `runtime not yet implemented; exiting` and exits 1 (a recorded gap
   until Tasks 04 and 05). `--snip <level>` runs `snipMode` over stdin/stdout. `argv` is taken as
   raw bytes; `main` returns an `ExitCode` (no `process::exit`) after flushing both channels.
+- **`oxide1090-bits`** -- depends only on `oxide1090-conv`: the port of readsb's `mode_s.h`
+  `getbit`/`getbits` (1-based, MSB-first bit numbering). `getbit::<BIT, N>` /
+  `getbits::<FIRST, LAST, N>` take const-generic positions over a `&[u8; N]` and reject an invalid
+  range at compile time; `getbit_at` / `getbits_at` take computed positions and return a
+  `BitRangeError`. Also `me_field` / `mb_field` (bytes 4..11 of a 14-byte frame, no indexing)
+  and `modes_message_len_by_type`. No decode logic.
 
 ---
 

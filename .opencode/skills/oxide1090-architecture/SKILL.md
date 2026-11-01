@@ -86,7 +86,7 @@ its entire job):
   (`strtol`, `strtoul`, `strtod`, `atoi`, `atof`), plus the one home of the
   C float-to-int casts; depends on `oxide1090-conv` only (Task 02.3).
 - `oxide1090-bits` -- Mode S bit-field extraction (`getbits` / `getbit`
-  equivalents), fixed `[u8; 14]` buffers, no allocation (Task 03).
+  equivalents), fixed `[u8; N]` buffers, no allocation (Task 03.2, exists).
 - `oxide1090-time` -- clock helpers the decode and signal paths need
   (Task 03/04, created when first needed).
 - `oxide1090-fmt` -- byte-exact number and string formatting shared by the
@@ -100,6 +100,13 @@ out. No sockets, no files, no threads.
 
 `oxide1090-crc`, `oxide1090-cpr`, `oxide1090-modeac`, `oxide1090-modes`,
 `oxide1090-commb`, `oxide1090-icao-filter`.
+
+**Decode-layer dependency DAG.** The leaves `oxide1090-bits` (a foundation),
+`oxide1090-crc`, `oxide1090-icao-filter`, `oxide1090-modeac`, and
+`oxide1090-cpr` depend on foundations only. `oxide1090-modes-message` depends
+on foundations. `oxide1090-commb` depends on `oxide1090-bits`,
+`oxide1090-modes-message`, and `oxide1090-log`. `oxide1090-modes` depends on
+all of them except `oxide1090-cpr`.
 
 ### Signal / protocol codecs (Tasks 02, 04, 05)
 

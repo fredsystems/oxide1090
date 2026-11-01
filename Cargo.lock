@@ -12,6 +12,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxide1090-bits"
+version = "0.1.0"
+dependencies = [
+ "oxide1090-conv",
+]
+
+[[package]]
 name = "oxide1090-cli"
 version = "0.1.0"
 dependencies = [

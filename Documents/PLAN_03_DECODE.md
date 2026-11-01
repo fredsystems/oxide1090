@@ -641,3 +641,17 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
   (one-bit 51/107, two-bit 1326/3831 entries). `commb_dump` unity-includes `comm_b.c` to
   print each candidate's score.
 - `ND` (a `struct modesMessage` field) added to `.dictionary.txt` for codespell.
+
+### 03.2
+
+- `getbit`/`getbits` take the bit range as const generics with inline `const { assert!() }`
+  checks (invalid ranges fail to compile, verified by hand for each rule); `getbit_at` /
+  `getbits_at` validate at runtime into `BitRangeError`. `me_field`/`mb_field` are infallible
+  `const fn`s via array patterns.
+- Unlike C's 1-5-byte branches, `getbits` always assembles a zero-extended five-byte window
+  and shifts/masks, with no per-width branch; throughput vs C is measured in 03.13.
+- `#[inline]` rather than `#[inline(always)]` (clippy's `inline_always`, no exception added).
+- Fix commit `b7603f8`: 03.1 left `typos` red on the `ND` field name (pre-commit runs
+  codespell, not typos); `ND` added to `typos.toml`.
+- Tests: 256 workspace tests; `getbits_at` checked exhaustively over every valid range for
+  200 random frames against a bit-loop reference.

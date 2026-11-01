@@ -26,6 +26,7 @@ extend-ignore-re = [
 # Match Whole Word - Case Sensitive
 [default.extend-identifiers]
 Wirth = "Wirth" # Matthias Wirth, readsb's upstream author (LICENSE notice)
+ND = "ND"       # a `struct modesMessage` field (readsb.h), dumped by the C harnesses
 
 # Match Inside a Word - Case Insensitive
 [default.extend-words]

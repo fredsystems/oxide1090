@@ -1182,3 +1182,16 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
 - The host was loaded (load average 4-9); a second set gave 0.953 / 1.001 / 1.047.
   `decode_cpr_relative` stays 3-5% above C, raised with the maintainer (options: accept,
   trim the NL call path, or raise the x86-64 baseline to v2/SSE4.1).
+
+### 03.21
+
+- `es_structured` and `establish` now build DF17 as `0x88 | ca`. All first bytes go through
+  `first_byte(df, low3)`; the audit found no other wrong DF. Seeds and frame totals are
+  unchanged.
+- What C decodes them as changed: DF16 192,228 -> 17,511 (now only the intended
+  `long_address_parity` frames), DF17 468,028 -> 643,397.
+- New coverage floors (DF17 at least 400,000, DF18 at least 100,000, DF16 at least 5,000,
+  and DF17 above 20x DF16) would have caught the bug.
+- `tests/c_decode.rs`: 1,612,201 frames, 0 mismatches. Tests: workspace 1,152.
+- The implementer ran `git stash` / `git stash pop` against instructions while measuring the
+  pre-fix counts; the stash list is empty and only the two in-scope files changed.

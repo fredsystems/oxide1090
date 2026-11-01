@@ -534,7 +534,7 @@ impl Builder {
 
     fn short_address_parity(&mut self) {
         let df = [0_u8, 4, 5][usize::try_from(self.rng.below(3)).expect("small")];
-        let first = df << 3 | (self.rng.byte() & 7);
+        let first = first_byte(df, self.rng.byte());
         let body = self.random_body(first, 4);
         let sender = self.sender();
         let mut frame = with_syndrome(&body, MessageBits::Short, sender);
@@ -549,7 +549,7 @@ impl Builder {
     fn long_address_parity(&mut self) {
         let df = [16_u8, 20, 21, 24, 25, 26, 27, 28, 29, 30, 31]
             [usize::try_from(self.rng.below(11)).expect("small")];
-        let first = df << 3 | (self.rng.byte() & 7);
+        let first = first_byte(df, self.rng.byte());
         let mut body = self.random_body(first, 11);
         if matches!(df, 20 | 21) {
             if self.rng.chance(75) {
@@ -579,7 +579,7 @@ impl Builder {
     /// mostly a valid barometric altitude.
     fn comm_b_frame(&mut self) {
         let df = if self.rng.chance(60) { 20_u8 } else { 21 };
-        let first = df << 3 | (self.rng.byte() & 7);
+        let first = first_byte(df, self.rng.byte());
         let mut body = self.random_body(first, 11);
         if self.rng.chance(92) {
             body[1] &= 0x07;
@@ -603,7 +603,7 @@ impl Builder {
         let addr = self.sender();
         let capability = self.rng.byte() & 7;
         let [a, b, c] = address_bytes(addr);
-        let body = [0x58 | capability, a, b, c];
+        let body = [first_byte(11, capability), a, b, c];
         let iid = match self.rng.below(10) {
             0..=5 => 0,
             6 | 7 => u32::from(self.rng.byte() & 0x7f),
@@ -631,7 +631,7 @@ impl Builder {
         let [a, b, c] = address_bytes(addr);
         let tc = u8::try_from(self.rng.below(32)).expect("5 bits");
         let mut body = vec![
-            df << 3 | (self.rng.byte() & 7),
+            first_byte(df, self.rng.byte()),
             a,
             b,
             c,
@@ -854,10 +854,10 @@ impl Builder {
         let first = if self.rng.chance(65) {
             // DF17 with a capability: 4 and 5 are the ground and airborne
             // values the altitude decode depends on.
-            0x80 | self.rng.pick(&[4, 5, 4, 5, 0, 1, 2, 3, 6, 7])
+            first_byte(17, self.rng.pick(&[4, 5, 4, 5, 0, 1, 2, 3, 6, 7]))
         } else {
             // DF18 with every control field.
-            0x90 | u8::try_from(self.rng.below(8)).expect("3 bits")
+            first_byte(18, u8::try_from(self.rng.below(8)).expect("3 bits"))
         };
         let addr = self.sender();
         let mut frame = es_frame(first, addr, me);
@@ -893,7 +893,7 @@ impl Builder {
         let df = [1_u8, 2, 3, 6, 7, 8, 9, 10, 12, 13, 14, 15, 19, 22, 23]
             [usize::try_from(self.rng.below(15)).expect("small")];
         let len = if df >= 16 { 14 } else { 7 };
-        let first = df << 3 | (self.rng.byte() & 7);
+        let first = first_byte(df, self.rng.byte());
         let body = self.random_body(first, len);
         self.frame(&body);
     }
@@ -911,7 +911,7 @@ impl Builder {
             _ => {
                 // A long frame cut to 7 bytes, as a Beast short frame.
                 let df = if self.rng.chance(50) { 17_u8 } else { 20 };
-                let mut body = self.random_body(df << 3, 11);
+                let mut body = self.random_body(first_byte(df, 0), 11);
                 body[4] = 0x20;
                 let frame = with_syndrome(&body, MessageBits::Long, 0);
                 self.frame(&frame[..7]);
@@ -1020,10 +1020,14 @@ impl Builder {
             let addr = self.rng.address();
             let [a, b, c] = address_bytes(addr);
             let capability = self.rng.byte() & 7;
-            let frame = with_syndrome(&[0x58 | capability, a, b, c], MessageBits::Short, 0);
+            let frame = with_syndrome(
+                &[first_byte(11, capability), a, b, c],
+                MessageBits::Short,
+                0,
+            );
             self.frame(&frame);
             let me = self.me_ident();
-            let first = 0x80 | self.rng.pick(&[4, 5]);
+            let first = first_byte(17, self.rng.pick(&[4, 5]));
             let frame = es_frame(first, addr, me);
             self.frame(&frame);
             if !self.pool.contains(&addr) && self.pool.len() < POOL_SIZE {
@@ -1063,6 +1067,13 @@ pub(crate) fn put(me: &mut u64, first: u32, last: u32, value: u64) {
     let mask = (1_u64 << (last - first + 1)) - 1;
     let shift = 56 - last;
     *me = (*me & !(mask << shift)) | ((value & mask) << shift);
+}
+
+/// The first byte of a frame: the 5-bit downlink format over the 3 bits
+/// that follow it (capability, control field, or whatever the format puts
+/// there).
+pub(crate) const fn first_byte(df: u8, low3: u8) -> u8 {
+    (df << 3) | (low3 & 7)
 }
 
 /// A DF17/18 frame with a good CRC: `first` is the whole first byte
@@ -1468,6 +1479,54 @@ mod tests {
         for pair in lines.chunks(2) {
             assert_eq!(pair[0].len(), 14, "DF11 is a 7-byte frame");
             assert_eq!(pair[1].len(), 28, "DF17 is a 14-byte frame");
+            assert_eq!(first_byte_df(pair[0]), 11);
+            assert_eq!(first_byte_df(pair[1]), 17);
         }
+    }
+
+    /// The downlink format of a hex frame line.
+    fn first_byte_df(line: &str) -> u8 {
+        parse_hex(line).expect("hex")[0] >> 3
+    }
+
+    #[test]
+    fn first_bytes_put_the_format_above_the_low_three_bits() {
+        assert_eq!(first_byte(17, 5), 0x8d);
+        assert_eq!(first_byte(17, 0), 0x88);
+        assert_eq!(first_byte(18, 7), 0x97);
+        assert_eq!(first_byte(16, 0), 0x80);
+        assert_eq!(first_byte(11, 0), 0x58);
+        assert_eq!(first_byte(20, 0xff), 0xa7);
+    }
+
+    #[test]
+    fn structured_squitters_are_df17_and_df18_and_never_df16() {
+        const FRAMES: usize = 4000;
+        let mut builder = Builder::new(0x0d17, &[]);
+        for _ in 0..FRAMES {
+            builder.es_structured();
+        }
+        let mut counts = std::collections::HashMap::new();
+        for line in builder.lines.lines() {
+            *counts.entry(first_byte_df(line)).or_insert(0_usize) += 1;
+        }
+        let count = |df: u8| counts.get(&df).copied().unwrap_or(0);
+        // 65% DF17 and 35% DF18, less the 10% x 5% of frames whose format
+        // bits a bit-error pattern flips.
+        assert!(
+            count(17) > FRAMES * 55 / 100,
+            "only {} DF17 frames of {FRAMES}",
+            count(17)
+        );
+        assert!(
+            count(18) > FRAMES * 30 / 100,
+            "only {} DF18 frames of {FRAMES}",
+            count(18)
+        );
+        assert!(
+            count(16) < FRAMES / 100,
+            "{} DF16 frames: a first byte is built with the wrong format",
+            count(16)
+        );
     }
 }

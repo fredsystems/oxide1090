@@ -169,6 +169,19 @@ fn assert_frame_coverage(coverage: &Coverage) {
         ["24", "25", "26", "27", "28", "29", "30", "31"],
         1,
     );
+    // The structured extended squitters are DF17 and DF18; a first byte built
+    // with the wrong format (0x80 is DF16) leaves DF16 with the long
+    // address-parity frames alone, and DF17 without the structured ones.
+    coverage.reached("msgtype=17", 400_000);
+    coverage.reached("msgtype=18", 100_000);
+    coverage.reached("msgtype=16", 5000);
+    assert!(
+        coverage.count("msgtype=17") > 20 * coverage.count("msgtype=16"),
+        "DF16 frames ({}) are not under a twentieth of DF17 frames ({}): a structured \
+         squitter is being built as DF16",
+        coverage.count("msgtype=16"),
+        coverage.count("msgtype=17"),
+    );
     coverage.reached("correctedbits=1", 100);
     coverage.reached("correctedbits=2", 5);
     coverage.reached("garbage=1", 40);

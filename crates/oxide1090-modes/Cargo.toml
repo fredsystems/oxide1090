@@ -22,5 +22,10 @@ oxide1090-modeac = { workspace = true }
 oxide1090-modes-message = { workspace = true }
 
 [dev-dependencies]
+criterion = { workspace = true }
 oxide1090-difftest = { workspace = true }
 oxide1090-modes-message = { workspace = true, features = ["c-dump"] }
+
+[[bench]]
+name = "decode"
+harness = false

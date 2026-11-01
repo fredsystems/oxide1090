@@ -42,15 +42,25 @@ run the Rust bench once (`cargo bench -p <crate> --bench <file>`, which
 writes the input), then
 `$OXIDE1090_READSB_HARNESS/<program> target/bench-inputs/<program>.bin <iterations>`.
 Criterion reports the time of one pass over the records; ns/op is that time
-divided by the record count (4096 for bits, crc, and modeac; 1000 for the icao
-test and add IDs). `icao_expire` is one call per iteration.
+divided by the record count (4096 for bits, crc, modeac, decode, commb, and cpr;
+1000 for the icao test and add IDs). `icao_expire` is one call per iteration.
+The `nl_*` IDs of the cpr bench have no C counterpart: `nl_ladder` is the
+library's `NL` (C's ladder) and `nl_partition_point` is the alternative it was
+measured against; both are per latitude, four thousand to a pass.
 
-| Area                                          | Bench file                                            | Bench IDs                                                                                                                                   | C counterpart                                                                                   |
-| --------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Bit-field extraction (`oxide1090-bits`)       | `crates/oxide1090-bits/benches/getbits.rs`            | `getbits_9_32`, `getbits_25_56`, `getbit_33`, `getbits_at`, `getbit_at`                                                                     | `harness/bench_bits.c`: `getbit` / `getbits` (`mode_s.h`)                                       |
-| Mode S CRC (`oxide1090-crc`)                  | `crates/oxide1090-crc/benches/crc.rs`                 | `modes_checksum_56`, `modes_checksum_112`, `diagnose_one_bit_hit`, `diagnose_one_bit_miss`, `diagnose_two_bit_hit`, `diagnose_two_bit_miss` | `harness/bench_crc.c`: `modesChecksum`, `modesChecksumDiagnose` (`crc.c`)                       |
-| ICAO address filter (`oxide1090-icao-filter`) | `crates/oxide1090-icao-filter/benches/icao_filter.rs` | `icao_test_hit`, `icao_test_miss`, `icao_add`, `icao_expire`                                                                                | `harness/bench_icao.c`: `icaoFilterTest`, `icaoFilterAdd`, `icaoFilterExpire` (`icao_filter.c`) |
-| Mode A to Mode C (`oxide1090-modeac`)         | `crates/oxide1090-modeac/benches/modeac.rs`           | `mode_a_to_mode_c`                                                                                                                          | `harness/bench_modeac.c`: `modeAToModeC` (`mode_ac.c`)                                          |
+The decode and commb benches share `crates/oxide1090-commb/benches/support/mod.rs`
+(the 03.11 generator's xorshift64 and Comm-B payloads, and the input-file
+writer); the decode bench includes it by path.
+
+| Area                                          | Bench file                                            | Bench IDs                                                                                                                                                            | C counterpart                                                                                   |
+| --------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Bit-field extraction (`oxide1090-bits`)       | `crates/oxide1090-bits/benches/getbits.rs`            | `getbits_9_32`, `getbits_25_56`, `getbit_33`, `getbits_at`, `getbit_at`                                                                                              | `harness/bench_bits.c`: `getbit` / `getbits` (`mode_s.h`)                                       |
+| Mode S CRC (`oxide1090-crc`)                  | `crates/oxide1090-crc/benches/crc.rs`                 | `modes_checksum_56`, `modes_checksum_112`, `diagnose_one_bit_hit`, `diagnose_one_bit_miss`, `diagnose_two_bit_hit`, `diagnose_two_bit_miss`                          | `harness/bench_crc.c`: `modesChecksum`, `modesChecksumDiagnose` (`crc.c`)                       |
+| ICAO address filter (`oxide1090-icao-filter`) | `crates/oxide1090-icao-filter/benches/icao_filter.rs` | `icao_test_hit`, `icao_test_miss`, `icao_add`, `icao_expire`                                                                                                         | `harness/bench_icao.c`: `icaoFilterTest`, `icaoFilterAdd`, `icaoFilterExpire` (`icao_filter.c`) |
+| Mode A to Mode C (`oxide1090-modeac`)         | `crates/oxide1090-modeac/benches/modeac.rs`           | `mode_a_to_mode_c`                                                                                                                                                   | `harness/bench_modeac.c`: `modeAToModeC` (`mode_ac.c`)                                          |
+| Frame decode and score (`oxide1090-modes`)    | `crates/oxide1090-modes/benches/decode.rs`            | `score_modes_message`, `decode_modes_message`                                                                                                                        | `harness/bench_decode.c`: `scoreModesMessage`, `decodeModesMessage` (`mode_s.c`)                |
+| Comm-B inference (`oxide1090-commb`)          | `crates/oxide1090-commb/benches/commb.rs`             | `decode_comm_b`                                                                                                                                                      | `harness/bench_commb.c`: `decodeCommB` (`comm_b.c`)                                             |
+| CPR decode (`oxide1090-cpr`)                  | `crates/oxide1090-cpr/benches/cpr.rs`                 | `decode_cpr_airborne`, `decode_cpr_surface`, `decode_cpr_relative`; `nl_ladder`, `nl_partition_point`, `nl_ladder_uniform`, `nl_partition_point_uniform` (Rust only) | `harness/bench_cpr.c`: `decodeCPRairborne`, `decodeCPRsurface`, `decodeCPRrelative` (`cpr.c`)   |
 
 ## When to stop and ask
 

@@ -18,5 +18,10 @@ oxide1090-log = { workspace = true }
 oxide1090-modes-message = { workspace = true }
 
 [dev-dependencies]
+criterion = { workspace = true }
 oxide1090-difftest = { workspace = true }
 oxide1090-modes-message = { workspace = true, features = ["c-dump"] }
+
+[[bench]]
+name = "commb"
+harness = false

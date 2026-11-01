@@ -320,6 +320,7 @@ dependencies = [
 name = "oxide1090-commb"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "oxide1090-bits",
  "oxide1090-conv",
  "oxide1090-difftest",
@@ -343,6 +344,7 @@ dependencies = [
 name = "oxide1090-cpr"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "oxide1090-conv",
  "oxide1090-difftest",
 ]
@@ -389,6 +391,7 @@ dependencies = [
 name = "oxide1090-modes"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "oxide1090-bits",
  "oxide1090-commb",
  "oxide1090-conv",

@@ -686,6 +686,58 @@ C, and no other crc ID regressing more than 5%.
 
 **Stop:** if C cannot be matched within those rules, report the numbers to the maintainer.
 
+### 03.21 — Cleanup: the 03.11 generator builds DF16 frames it means as DF17
+
+Surfaced in 03.14 (while writing the decode bench input). In
+`crates/oxide1090-modes/tests/support/generator.rs`, `es_structured` and `establish` build
+"DF17" frames with first byte `0x80 | capability`, which is DF16 (DF17 is `0x88 | ca`).
+The frames still compare identically against C, so no mismatch was hidden, but the
+structured extended-squitter path through those two builders never reaches DF17 decoding.
+Only `extended_squitter` produces real DF17s. Introduced in 03.9/03.11 (`d7333a9`,
+`3819052`).
+
+**Scope:** `crates/oxide1090-modes/tests/support/generator.rs` (and coverage asserts in
+`tests/support/coverage.rs` if they need a new floor).
+
+**What:** use `0x88 | ca` for DF17 (and `0x90 | cf` for DF18 where the same pattern exists).
+Add a coverage assert that structured ES frames reach `msgtype == 17` in the expected
+proportion.
+
+**Verification:** `cargo xtask ci`; `tests/c_decode.rs` still 0 mismatches, with the frame
+count reported.
+
+**Scheduling:** before 03.15.
+
+### 03.22 — Performance: inline exact floor for CPR on the baseline x86-64 target
+
+Surfaced by 03.14. On the baseline x86-64 target (no SSE4.1 `roundsd`), Rust's
+`f64::floor` / `trunc` compile to calls into in-binary software routines, and CPR's
+`floor`-then-integer path also calls `trunc` on an already-floored value. GCC inlines these.
+Measured: airborne 1.12x, surface 1.19x, relative 1.50x C; with `-C target-cpu=native`
+all three are below C. Raising the deployment baseline is a maintainer decision and is not
+taken here.
+
+**Scope:** `crates/oxide1090-conv/**` (one new function family in the sanctioned float
+module), `crates/oxide1090-cpr/src/**`.
+
+**What:**
+- Add to `oxide1090-conv`, exact for every `f64`:
+  - `floor_f64(x) -> f64`: for `|x| < 2^52`, truncate through the sanctioned `as` cast and
+    subtract 1 when the result exceeds `x`, preserving `-0.0` and C's sign behaviour.
+    Otherwise return `x` (already integral, or NaN/inf).
+  - The `floor`-to-`i32` conversion CPR needs, through the same path.
+- Exhaustive and randomised tests against `f64::floor`, bit-for-bit, including `-0.0`,
+  `±0.5`, subnormals, `±2^52` boundaries, NaN and infinities.
+- Use them in `oxide1090-cpr` in place of `floor` + `c_trunc`. Combine with 03.17's
+  per-architecture handling of out-of-range values, so 03.17 runs first.
+- No `unsafe`, and no `as` outside the sanctioned module.
+
+**Verification:** `cargo xtask ci` (`tests/c_sweep.rs`, 1,000,000 cases, 0 mismatches);
+the cpr bench against `bench_cpr` with the 03.13 method: all three IDs at or below C.
+
+**Stop:** if C cannot be matched, report the numbers and the target-baseline option to the
+maintainer.
+
 ### 03.16 — Completion bookkeeping
 
 **Scope:** this document, `Documents/MASTER_PLAN.md`.
@@ -1063,3 +1115,31 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
 | `diagnose_two_bit_miss` | 7.005 | 0.831 | 18.953 | 0.04 |
 
 - The numbers held across a full rebuild and after the module move. Tests: workspace 1,132.
+
+### 03.14
+
+- Criterion benches with the C bench IDs: `crates/oxide1090-modes/benches/decode.rs`,
+  `oxide1090-commb/benches/commb.rs` (with a shared `benches/support/` generator),
+  `oxide1090-cpr/benches/cpr.rs`.
+  - The decode input mix was checked with `decode_dump`: 80% accepted, 57% DF17, 5% DF18,
+    about 9% each of DF11, DF4/5 and DF20/21, and about one frame in seven damaged.
+  - Rows added to the bench-table skill.
+- Method as 03.13, plus an independent repeat and a rebuild-and-rerun.
+
+| Bench ID | Rust (ns/op) | C (ns/op) | Rust/C |
+| --- | --- | --- | --- |
+| `score_modes_message` | 11.377 | 13.639 | 0.834 |
+| `decode_modes_message` | 24.844 | 25.692 | 0.967 |
+| `decode_comm_b` | 19.3 | 22.663 | 0.85 |
+| `decode_cpr_airborne` | 17.272 | 15.398 | 1.122 |
+| `decode_cpr_surface` | 22.614 | 19.003 | 1.190 |
+| `decode_cpr_relative` | 30.194 | 19.839 | 1.522 |
+
+- `decode_comm_b`'s first rounds swung 19.2-22.7. Five further pinned runs gave 19.3; host
+  noise.
+- CPR is slower because of the software `floor`/`trunc` calls on the baseline x86-64 target
+  (a `-C target-cpu=native` build is below C on all three); scheduled as 03.22.
+- NL lookup: the literal ladder is faster than `partition_point` on the shipped baseline
+  build (1.92 against 2.25 ns per latitude on record latitudes), so no follow-up. The order
+  flips with `target-cpu=native`.
+- Found a pre-existing generator bug (DF16 frames meant as DF17), recorded as cleanup 03.21.

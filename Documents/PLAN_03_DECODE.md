@@ -845,3 +845,30 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
     caught apart from one equivalent mutant; a missed threshold `<=` is covered by the
     exact-threshold unit test.
   - Workspace: 651 tests.
+
+### 03.11
+
+- `tests/c_decode.rs` plus `tests/support/`:
+  - an interpreter of `decode_dump`'s directive language;
+  - a block renderer and a deterministic generator;
+  - sweeps and coverage asserts;
+  - a streaming runner that compares block by block, so memory stays flat;
+  - a test-only Beast extractor and the sdre inputs.
+- `tests/df_smoke.rs` is merged in and deleted, with the same seeds.
+- Results: 1,612,201 frames in 188 sequences, 0 mismatches, about 21 s (16 workers).
+  - The matrix is `nfix` 0/1/2 x `decode_all` x `fixdf` x `remote`, set at the head and
+    changed mid-stream, plus `verbatim` / `ingest` / `garbage` sequences.
+  - Field sweeps, the step-7 velocity grid, and all 65,536 Mode A/C codes are included.
+  - sdre: the 17 raw frames (one more than the plan's 16), all of their 1-bit errors, their
+    2-bit errors under `nfix` 2, and the 5 Beast streams.
+- A deliberately broken `!fixdf` produced 1,613 mismatches before it was reverted.
+- `fixtures/capture.beast` is absent. The test prints a note and the code path awaits the
+  maintainer's capture, which is a follow-up before 03.14.
+- Review fixes:
+  - stale `df_smoke.rs` references in `tests/es.rs` and `agents.md` (whose `oxide1090-modes`
+    paragraph was also out of date) were corrected;
+  - a `concat!` split that hid a hex frame from `typos` was undone, and upper-case hex
+    frames are ignored through `typos.toml` instead.
+- The implementer briefly staged a deletion with `git rm --cached`, which was forbidden, and
+  undid it; nothing else was affected.
+- Tests: workspace 674.

@@ -343,11 +343,11 @@ Quick reference for what exists today:
   and the MLAT/garbage policy. `Decoder::score(&[u8; 14], validbits) -> i32` is
   `scoreModesMessage` (C's scores, not its comment's). `DecodeConfig` holds the five `Modes.*`
   switches decode reads as enums (`FixDf`, `DecodeAll`, `NetVerbatim`, `NetIngest`,
-  `GarbagePorts`), with readsb's defaults; `Modes.nfix_crc` is the `ErrorCorrection`. It is fixed at
-  construction. `DecodeStats` carries `cpr_filtered`, written only by the extended squitter
-  decoder. DF17/18 call a placeholder that sets `metype`; the sub-decoders and `decodeModeAMessage`
-  are Task 03.9. Checked against `decode_dump` for the non-extended-squitter formats
-  (`tests/df_smoke.rs`).
+  `GarbagePorts`), with readsb's defaults; `Modes.nfix_crc` is the `ErrorCorrection`;
+  `config_mut` changes it in place. `DecodeStats` carries `cpr_filtered`, written only by the
+  airborne position decoder. `src/es/**` ports `decodeExtendedSquitter` (DF18 CF, `setIMF`) and
+  every ES sub-decoder; `decode_mode_a_message` is `decodeModeAMessage`. `tests/c_decode.rs`
+  compares about 1.6 million frames against `decode_dump` byte for byte.
 - **`oxide1090-cpr`** -- depends only on `oxide1090-conv`: the port of readsb's `cpr.c`.
   `decode_cpr_airborne(even_lat, even_lon, odd_lat, odd_lon, latest: CprParity)` and
   `decode_cpr_surface(reflat, reflon, ..)` are the global decodes of an even/odd pair;

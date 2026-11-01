@@ -15,7 +15,7 @@
 //! The second group builds frames with a good CRC around a chosen ME field
 //! and checks every type code, subtype, and DF18 control field.
 //!
-//! `df_smoke.rs` compares all of this against `decode_dump` on many more
+//! `c_decode.rs` compares all of this against `decode_dump` on many more
 //! frames; this file is what a reader looks at to see what the decoders do.
 
 use oxide1090_modes::{DecodeAll, DecodeStats, decode_mode_a_message};
@@ -548,7 +548,7 @@ fn airborne_velocity_subtypes() {
             assert!(mm.gs_valid);
             let sum = if sub == 1 { 20_000.5_f32 } else { 320_000.5 };
             assert_eq!(mm.gs.selected, sum.sqrt());
-            // The exact bits of the track are compared with C in df_smoke.rs.
+            // The exact bits of the track are compared with C in c_decode.rs.
             assert!(
                 (mm.heading - track).abs() < 1e-4,
                 "{} vs {track}",
@@ -915,7 +915,7 @@ fn mode_a_messages() {
         }
     }
     // The valid Mode C codes are a small part of the 65536 values;
-    // df_smoke.rs compares every one with C.
+    // c_decode.rs compares every one with C.
     assert!(valid > 0);
 }
 

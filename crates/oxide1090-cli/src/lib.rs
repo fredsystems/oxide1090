@@ -18,8 +18,11 @@
 //! - [`render_help`] and [`render_usage`]: `argp_help` and `argp_usage`;
 //! - [`VERSION_STRING`] and [`basename`].
 //!
-//! Nothing here parses an argument or touches a process: every function is
-//! a pure transform from tables to bytes.
+//! The parser itself is [`Getopt`] (glibc's `getopt_long` with an empty
+//! option string, permutation included) driven by [`argp_parse`] (readsb's
+//! `argp.c` shim). Neither touches a process: output goes through a
+//! [`Console`], and the environment's `POSIXLY_CORRECT` is supplied by the
+//! caller as an [`Ordering`].
 //!
 //! # Examples
 //!
@@ -34,6 +37,9 @@
 //! assert!(usage.starts_with(b"Usage: oxide1090-viewadsb [--lat=<lat>] [--lon=<lon>]\n"));
 //! ```
 
+mod argp;
+mod console;
+mod getopt;
 mod help;
 mod key;
 mod personality;
@@ -41,6 +47,9 @@ mod table;
 mod usage;
 mod version;
 
+pub use argp::{ArgpOutcome, HandlerResult, argp_parse};
+pub use console::{BufferConsole, Console};
+pub use getopt::{Getopt, GetoptEvent, Ordering};
 pub use help::render_help;
 pub use key::OptionKey;
 pub use personality::Personality;

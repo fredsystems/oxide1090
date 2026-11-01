@@ -843,3 +843,18 @@ networked `cargo xtask ci` run is owed before the merge.
 - The crate declares no dependencies yet (machete); `conv`, `log`, and `cparse` arrive with
   the parser.
 - Tests: 351 workspace tests.
+
+### 02.6
+
+- `Console` / `BufferConsole`; `Getopt` (glibc `_getopt_internal_r` with optstring `""`:
+  `first_nonopt` / `last_nonopt`, the `exchange` block swap, `--` handling, exact-then-prefix
+  long matching, short-cluster state) with `Ordering::{Permute, RequireOrder}`; `argp_parse`
+  with `HandlerResult` / `ArgpOutcome`.
+- The reference never disagreed with the plan or audit. A failing option is swapped before
+  it is processed, as in glibc (`a --quiet --bogus` -> `--quiet a --bogus`); `--=x` is
+  ambiguous across all 129 named rows.
+- Differential tests (7) against the reference under several argv0 values compare the
+  getopt diagnostic plus `Try` line, and the permuted argv against `invoked by:`, plus
+  `POSIXLY_CORRECT` and the `argv[1]` special cases. A mutated message was shown to fail them.
+- The enum is named `Ordering` (it shadows `std::cmp::Ordering` only if imported unqualified).
+- Tests: 409 workspace tests.

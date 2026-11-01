@@ -57,29 +57,6 @@ agent must read before executing a task.
 Only crates that exist right now. Each task that adds a first-party crate adds a row to this
 table in the same commit.
 
-| Crate                | Purpose                                                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `xtask`              | No external dependencies; logs via `oxide1090-log` (not production code).                                                                   |
-| `oxide1090-conv`     | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`.                                          |
-| `oxide1090-tz`       | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.                                                       |
-| `oxide1090-log`      | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel.                              |
-| `oxide1090-difftest` | Differential harness: runs a binary (argv0, deterministic `Environment`), compares runs byte-exactly (normalisers), finds oracle `Harness`. |
-| `oxide1090-cparse`   | C-locale `strtol`/`strtoul`/`strtod`/`atoi`/`atof` over `&[u8]`, matching glibc, plus the C float-to-int casts.                             |
-| `oxide1090-cli`      | readsb's option tables (`readsb`/`viewadsb` personalities) and the byte-exact `--help`/`--usage` text generated from them.                  |
-| `oxide1090`          | The `oxide1090` binary (`readsb` drop-in; `viewadsb` personality from `argv[0]`): `main` up to `configAfterParse`, `--snip`, `--structs`.   |
-| `oxide1090-bits`     | Mode S bit-field extraction (`getbit`/`getbits`, const-generic and runtime), ME/MB field and message-length helpers.                        |
-| `oxide1090-crc`      | Mode S CRC: byte-table checksum, eager 1-/2-bit syndrome tables, `diagnose`, and bit-error repair.                                          |
-| Crate                   | Purpose                                                                                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `xtask`                 | No external dependencies; logs via `oxide1090-log` (not production code).                                                                   |
-| `oxide1090-conv`        | Checked/explicit numeric conversions (`ValueFrom`/`ApproxFrom`); in-house replacement for `conv2`.                                          |
-| `oxide1090-tz`          | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.                                                       |
-| `oxide1090-log`         | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel.                              |
-| `oxide1090-difftest`    | Differential harness: runs a binary (argv0, deterministic `Environment`), compares runs byte-exactly (normalisers), finds oracle `Harness`. |
-| `oxide1090-bits`        | Mode S bit-field extraction (`getbit`/`getbits`, const-generic and runtime), ME/MB field and message-length helpers.                        |
-| `oxide1090-crc`         | Mode S CRC: byte-table checksum, eager 1-/2-bit syndrome tables, `diagnose`, and bit-error repair.                                          |
-| `oxide1090-icao-filter` | Two-generation ICAO address hash filter (`add`/`test`/`expire`), table-for-table with readsb's `icao_filter.c`.                             |
-| `oxide1090-modeac`      | Mode A/C: const Mode A to Mode C altitude tables (`mode_a_to_mode_c`/`mode_c_to_mode_a`), Mode A index packing, squawk conversion.          |
 | Crate                     | Purpose                                                                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `xtask`                   | No external dependencies; logs via `oxide1090-log` (not production code).                                                                   |
@@ -87,12 +64,15 @@ table in the same commit.
 | `oxide1090-tz`            | Pure-Rust TZif/POSIX `TZ` parsing matching glibc's `localtime_r`, for log timestamps.                                                       |
 | `oxide1090-log`           | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel.                              |
 | `oxide1090-difftest`      | Differential harness: runs a binary (argv0, deterministic `Environment`), compares runs byte-exactly (normalisers), finds oracle `Harness`. |
+| `oxide1090-cparse`        | C-locale `strtol`/`strtoul`/`strtod`/`atoi`/`atof` over `&[u8]`, matching glibc, plus the C float-to-int casts.                             |
+| `oxide1090-cli`           | readsb's option tables (`readsb`/`viewadsb` personalities) and the byte-exact `--help`/`--usage` text generated from them.                  |
+| `oxide1090`               | The `oxide1090` binary (`readsb` drop-in; `viewadsb` personality from `argv[0]`): `main` up to `configAfterParse`, `--snip`, `--structs`.   |
 | `oxide1090-bits`          | Mode S bit-field extraction (`getbit`/`getbits`, const-generic and runtime), ME/MB field and message-length helpers.                        |
 | `oxide1090-crc`           | Mode S CRC: byte-table checksum, eager 1-/2-bit syndrome tables, `diagnose`, and bit-error repair.                                          |
 | `oxide1090-icao-filter`   | Two-generation ICAO address hash filter (`add`/`test`/`expire`), table-for-table with readsb's `icao_filter.c`.                             |
 | `oxide1090-modeac`        | Mode A/C: const Mode A to Mode C altitude tables (`mode_a_to_mode_c`/`mode_c_to_mode_a`), Mode A index packing, squawk conversion.          |
-| `oxide1090-commb`         | Comm-B BDS inference and decoding: `decode_comm_b` scores nine candidate registers and stores the winner; port of `comm_b.c`.               |
 | `oxide1090-modes-message` | The decoded `ModesMessage` (readsb `struct modesMessage`), its C enums with `as_c`, `NavModes`, and `AIS_CHARSET`.                          |
+| `oxide1090-commb`         | Comm-B BDS inference and decoding: `decode_comm_b` scores nine candidate registers and stores the winner; port of `comm_b.c`.               |
 | `oxide1090-modes`         | Mode S frame-level decode: `Decoder` owns the CRC tables and ICAO filter; `decode` = `decodeModesMessage`, `score` = `scoreModesMessage`.   |
 | `oxide1090-cpr`           | Compact Position Reporting: global `decode_cpr_airborne`/`decode_cpr_surface`, local `decode_cpr_relative`; port of `cpr.c`.                |
 

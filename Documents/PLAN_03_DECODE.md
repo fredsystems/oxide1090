@@ -872,3 +872,18 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
 - The implementer briefly staged a deletion with `git rm --cached`, which was forbidden, and
   undid it; nothing else was affected.
 - Tests: workspace 674.
+
+### Rebase onto Task 02 (2026-11-01)
+
+- `task-03/decode` was rebased onto `main` after Task 02 merged (`962bbf2`). Conflicts were
+  mechanical and resolved by script, per commit:
+  - `Cargo.toml` (union of `members` and `[workspace.dependencies]`);
+  - `Cargo.lock` (regenerated offline);
+  - `.dictionary.txt` and `agents.md` (union);
+  - `MASTER_PLAN.md` (main's tables, with Task 03 `In progress` and its tracking row).
+- The union duplicated `agents.md`'s crate table, because Task 03 had re-padded it. Several
+  rebased commits therefore carry a markdownlint-invalid table. The reconciliation commit
+  rebuilds one aligned table. It also brings the architecture skill's "What exists today" and
+  Decode text up to date: sixteen members, `oxide1090-cli`'s real dependencies, and the
+  in-layer DAG.
+- After the rebase the combined suite is 1,127 tests, all passing.

@@ -18,7 +18,7 @@ omission to guess at.
 
 ## What exists today
 
-Eight workspace members exist. Everything in the layer tables below that is not
+Sixteen workspace members exist. Everything in the layer tables below that is not
 listed here is the **intended** shape from `Documents/MASTER_PLAN.md` and the
 `PLAN_NN_*.md` stubs, not current code.
 
@@ -32,12 +32,16 @@ listed here is the **intended** shape from `Documents/MASTER_PLAN.md` and the
   differential test harness.
 - `oxide1090-cparse` (Task 02.3) -- glibc-exact C-locale `strtol` / `strtoul` /
   `strtod` / `atoi` / `atof` and the C float-to-int casts.
-- `oxide1090-cli` (Task 02.5, grown through Task 02) -- readsb's option tables, the
-  `viewadsb` personality, and byte-exact `--help` / `--usage` rendering. It is
-  meant to depend on `oxide1090-conv`, `oxide1090-log`, and `oxide1090-cparse`
-  once the parser lands (02.6 onward); as of 02.5 it declares no dependency.
+- `oxide1090-cli` (Tasks 02.5-02.10) -- readsb's option tables, the `viewadsb`
+  personality, byte-exact `--help` / `--usage`, the getopt engine, every option
+  handler, and `configAfterParse`, producing a typed `Config`. It depends on
+  `oxide1090-conv` and `oxide1090-cparse`.
 - `oxide1090` (Task 02.11) -- the binary crate: `main` up to `configAfterParse`,
   `--snip`, and `--structs`. It depends on `oxide1090-cli` and `oxide1090-log`.
+- `oxide1090-bits` (Task 03.2) -- Mode S bit-field extraction (a foundation).
+- `oxide1090-crc`, `oxide1090-icao-filter`, `oxide1090-modeac`,
+  `oxide1090-modes-message`, `oxide1090-commb`, `oxide1090-modes`,
+  `oxide1090-cpr` (Tasks 03.3-03.10) -- the decode layer; see Decode below.
 
 ## The layers
 
@@ -95,8 +99,9 @@ its entire job):
 
 ### Decode (Task 03)
 
-Depend only on foundations. Pure decode logic: given bytes in, typed message
-out. No sockets, no files, no threads.
+Depend on foundations and, within the layer, only along the DAG below. Pure
+decode logic: given bytes in, typed message out. No sockets, no files, no
+threads.
 
 `oxide1090-crc` (Task 03.3, exists), `oxide1090-icao-filter` (Task 03.4, exists),
 `oxide1090-modeac` (Task 03.5, exists), `oxide1090-modes-message` (Task 03.6,

@@ -68,6 +68,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxide1090-modeac"
+version = "0.1.0"
+dependencies = [
+ "oxide1090-conv",
+]
+
+[[package]]
 name = "oxide1090-tz"
 version = "0.1.0"
 dependencies = [

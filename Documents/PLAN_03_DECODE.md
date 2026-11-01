@@ -689,3 +689,19 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
 - `agents.md`'s crate table was re-padded for the wider row (MD060).
 - Tests: 25 crate tests, including a randomised run against a two-generation model;
   workspace 304.
+
+### 03.5
+
+- `oxide1090-modeac`:
+  - `INVALID_ALTITUDE`, and the `const` tables `MODE_A_TO_C_TABLE` / `MODE_C_TO_A_TABLE`,
+    built by `const fn`. C's collision `assert` becomes a compile-time check.
+  - `internal_mode_a_to_mode_c`, `mode_a_to_mode_c`, `mode_c_to_mode_a`, `mode_a_to_index`,
+    `index_to_mode_a`, `squawk_hex_to_dec`, plus `squawk_dec_to_hex` (track.h, same helper
+    family; added beyond the plan's list).
+- Deviation: `mode_a_to_mode_c` returns `INVALID_ALTITUDE` in-band, as C does (the plan said
+  `Option<i32>`), so call sites port one-to-one.
+- `mode_c_to_mode_a`'s C `modeC += 13` overflow (UB) uses `wrapping_add`, which matches the
+  compiled C; listed for the COMPAT_GAPS undefined-behaviour section (03.15).
+- Tests: both tables compared entry by entry with the C dump fixture
+  (`tests/fixtures/modeac_tables.txt`); 1280 valid entries, range -12..=1267. 330 workspace
+  tests.

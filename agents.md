@@ -79,6 +79,7 @@ table in the same commit.
 | `oxide1090-bits`        | Mode S bit-field extraction (`getbit`/`getbits`, const-generic and runtime), ME/MB field and message-length helpers.                        |
 | `oxide1090-crc`         | Mode S CRC: byte-table checksum, eager 1-/2-bit syndrome tables, `diagnose`, and bit-error repair.                                          |
 | `oxide1090-icao-filter` | Two-generation ICAO address hash filter (`add`/`test`/`expire`), table-for-table with readsb's `icao_filter.c`.                             |
+| `oxide1090-modeac`      | Mode A/C: const Mode A to Mode C altitude tables (`mode_a_to_mode_c`/`mode_c_to_mode_a`), Mode A index packing, squawk conversion.          |
 
 ### Architecture, in one paragraph
 
@@ -280,6 +281,15 @@ Quick reference for what exists today:
   `expire` calls. C quirks kept: `0xFFFF_FFFF` (the empty marker) always tests `Present` and
   counts toward occupancy without being stored; a resize drops the previous generation. No
   clock, no locking.
+- **`oxide1090-modeac`** -- depends only on `oxide1090-conv`: the port of readsb's `mode_ac.c` and
+  the Mode A helpers of `track.h`. `MODE_A_TO_C_TABLE` / `MODE_C_TO_A_TABLE` are the C tables,
+  built at compile time by `const fn` and exposed read-only (checked entry-for-entry against a
+  dump of the real C tables). `mode_a_to_mode_c` returns `INVALID_ALTITUDE` (-9999) in-band, as
+  C does, and its table lookup ignores bits outside the 12 Mode A data bits (via
+  `mode_a_to_index`); `internal_mode_a_to_mode_c` rejects them. `mode_c_to_mode_a` returns 0 for
+  anything outside -12..=1267. 1280 Mode A codes are valid. Also `mode_a_to_index` /
+  `index_to_mode_a`, `squawk_hex_to_dec` / `squawk_dec_to_hex`. No `decodeModeAMessage` (that is
+  Task 03.9).
 
 ---
 

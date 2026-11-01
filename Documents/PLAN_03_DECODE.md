@@ -655,3 +655,20 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
   codespell, not typos); `ND` added to `typos.toml`.
 - Tests: 256 workspace tests; `getbits_at` checked exhaustively over every valid range for
   200 random frames against a bit-loop reference.
+
+### 03.3
+
+- `oxide1090-crc`: `modes_checksum`, `CRC_TABLE` (const fn), `single_bit_syndromes`,
+  `ErrorInfo` / `NO_ERRORS` (all-zero, as C's static), `ErrorCorrection`, and `CrcTables`
+  (`new`, `diagnose`, `short_table`, `long_table`), plus `fix_bit_errors`.
+- Port notes:
+  - the depth-first build order and qsort-then-drop-every-duplicate match C;
+  - C's `errors = -1` collision marker is a parallel flag vector, because `errors` is `u8`;
+  - `fix_bit_errors` skips an out-of-range position instead of writing out of bounds.
+- One scoped `#[expect(clippy::indexing_slicing)]`, on the `const fn` that computes
+  `CRC_TABLE` at compile time: iterators are unavailable in const fns, and an out-of-bounds
+  index there is a compile error. It is not a runtime path, so it needs no benchmark.
+- `tests/c_tables.rs`: both correction modes rendered in `crc_dump`'s format are
+  byte-identical to the C dump (about 6,061 lines).
+- Table build (release): `OneBit` 5.3 µs; `TwoBit` 55.5 ms (C: about 165 ms).
+- Tests: 279 workspace tests.

@@ -68,6 +68,7 @@ table in the same commit.
 | `oxide1090-cli`      | readsb's option tables (`readsb`/`viewadsb` personalities) and the byte-exact `--help`/`--usage` text generated from them.                  |
 | `oxide1090`          | The `oxide1090` binary (`readsb` drop-in; `viewadsb` personality from `argv[0]`): `main` up to `configAfterParse`, `--snip`, `--structs`.   |
 | `oxide1090-bits`     | Mode S bit-field extraction (`getbit`/`getbits`, const-generic and runtime), ME/MB field and message-length helpers.                        |
+| `oxide1090-crc`      | Mode S CRC: byte-table checksum, eager 1-/2-bit syndrome tables, `diagnose`, and bit-error repair.                                          |
 
 ### Architecture, in one paragraph
 
@@ -253,6 +254,14 @@ Quick reference for what exists today:
   range at compile time; `getbit_at` / `getbits_at` take computed positions and return a
   `BitRangeError`. Also `me_field` / `mb_field` (bytes 4..11 of a 14-byte frame, no indexing)
   and `modes_message_len_by_type`. No decode logic.
+- **`oxide1090-crc`** -- depends only on `oxide1090-conv`: the port of readsb's `crc.c`.
+  `modes_checksum(&[u8; 14], MessageBits)` returns the 24-bit syndrome via the const-computed
+  `CRC_TABLE`; `CrcTables::new(ErrorCorrection)` eagerly builds the sorted, unique-syndrome 56-
+  and 112-bit error tables (`Off` builds none; `TwoBit` takes about 55 ms in release, C about
+  170 ms); `CrcTables::diagnose` returns `NO_ERRORS` for syndrome 0, `None` when absent or `Off`,
+  else the `ErrorInfo` (`errors`, `bit: [i8; 2]`); `fix_bit_errors` applies it. The tables are
+  exposed read-only (`short_table`/`long_table`) and checked against C's `crc_dump`. No decode
+  policy (which DFs accept a fix is Task 03.8).
 
 ---
 

@@ -1,0 +1,18 @@
+[package]
+name = "oxide1090-crc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Mode S CRC: checksum, syndrome error-correction tables, and bit-error repair"
+
+[lints]
+workspace = true
+
+[dependencies]
+oxide1090-conv = { workspace = true }
+
+[dev-dependencies]
+oxide1090-difftest = { workspace = true }

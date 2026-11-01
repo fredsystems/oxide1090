@@ -142,6 +142,7 @@ The `rust-best-practices` skill expands the panic/dead-code/cast rules. The
 | `oxide1090-plan-status-lifecycle` | Changing task status in `MASTER_PLAN.md` or a `PLAN_NN_*.md` document, especially when a PR merges. Two-tables-agree invariant; merge is the `Complete` trigger. |
 | `oxide1090-state-representation` | Specialisation of the generic `state-representation` rule. The wire/state-format stop condition: converting a `bool` must not change any byte of Beast, SBS, JSON, binCraft, or state output. |
 | `oxide1090-task-activation` | Activating the next task from `MASTER_PLAN.md`. Reading list and decomposition heuristics specific to this repo (specialises `plan-decomposition`). |
+| `oxide1090-wire-compat-docs` | Changing option, protocol, or output coverage, adding an intentional difference from C readsb (or a reproduced piece of C undefined behaviour), or closing one. Keeps `Documents/COMPAT_COVERAGE.md` and `Documents/COMPAT_GAPS.md` in sync in the same commit; `Verified` needs a named differential test; `GAP-NNN` IDs are never reused or deleted. |
 | `autonomy-boundaries` | Executing a multi-step plan. Scope is the boundary, not a step count; irreversible operations need approval. |
 | `agent-orchestration-protocol` | About to spawn sub-agents. Action classes, scope, prohibitions, stop conditions. Mandatory. |
 | `plan-decomposition` | Turning a task stub into implementable subtasks. |

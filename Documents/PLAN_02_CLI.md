@@ -1070,3 +1070,24 @@ networked `cargo xtask ci` run is owed before the merge.
   C segfault gap). A deliberate argv0 change produced 2,370 mismatches before it was
   reverted.
 - Tests: 698 workspace tests.
+
+### 02.14
+
+- `Documents/COMPAT_COVERAGE.md` has four tables:
+  - Options: 135 rows (128 options with `--beast-serial` once, the five argv[1] forms,
+    `--structs`, and the viewadsb personality). Help, usage, version and `--snip` are
+    `Verified`; every other option is `Parsed`, with the covering tests named.
+  - Protocols: 45 rows.
+  - Outputs: 32 rows, with an Evidence column.
+  - Status vocabulary.
+- `Documents/COMPAT_GAPS.md`:
+  - GAP-001 to GAP-009: version string, runtime not implemented, `--structs`, unlocalised
+    glibc diagnostics, binary name, the `--write-json-globe-index` segfault, `starting up`
+    suppression, compiled-out SDR options, and the unverified RTL-SDR gain branch.
+  - "Reproduced C undefined behaviour": one 40-row table, the single place to revisit the
+    copy-vs-fix decision. It includes the four `configAfterParse` int overflows from 02.10.
+    C line numbers and cited test names were re-checked.
+- New skill `oxide1090-wire-compat-docs` (the checklist), plus its row in `agents.md`.
+- Owning tasks the plans do not name were assigned from where the C code consumes each
+  option. Open question for the maintainer: `rangeDirs.gz` is listed under 09 (it is written
+  into the state directory), but PLAN_08 also names it.

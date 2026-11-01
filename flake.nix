@@ -101,6 +101,41 @@
             platforms = lib.platforms.linux;
           };
         };
+
+      # Builds the C oracle harness programs (harness/*.c, see
+      # harness/README.md) against the same readsb objects as the reference.
+      # harness/Makefile does the work: it runs readsb's own Makefile with the
+      # overrides mkReadsbReference uses (so the READSB_VERSION quoting
+      # explained there applies here too, and is handled in the Makefile), then
+      # compiles every harness/*.c. Adding a program adds a .c file; this
+      # derivation does not change. Exposed as `packages.<system>.readsb-harness`
+      # and through OXIDE1090_READSB_HARNESS in the dev shells.
+      mkReadsbHarness =
+        pkgs:
+        pkgs.stdenv.mkDerivation {
+          pname = "readsb-harness";
+          version = "3.16.20-6a8287d";
+          src = ./harness;
+
+          nativeBuildInputs = [ pkgs.pkg-config ];
+          buildInputs = [
+            pkgs.zstd
+            pkgs.zlib
+            pkgs.ncurses
+          ];
+
+          READSB_SRC = readsb-src;
+
+          # The harness objects keep readsb's -g, as in the reference build.
+          dontStrip = true;
+
+          meta = {
+            description = "C oracle programs for oxide1090's differential tests, built from the upstream readsb objects";
+            homepage = "https://github.com/wiedehopf/readsb";
+            license = lib.licenses.gpl3Plus;
+            platforms = lib.platforms.linux;
+          };
+        };
     in
     {
       ##########################################################################
@@ -120,10 +155,13 @@
 
             # Binary test fixtures (e.g. TZif files) contain bytes that the
             # text hooks (mixed-line-ending, trailing-whitespace) would
-            # "fix" and corrupt.
+            # "fix" and corrupt. harness/config_fields.inc is C source, but
+            # prettier infers the HTML parser from the .inc extension and
+            # reflows its comments and one-per-line entries into prose.
             extraExcludes = [
               "^Documents/reference/"
               "/tests/fixtures/"
+              "^harness/config_fields\\.inc$"
             ];
 
             # The shared base + rust modules, exactly as mkCheck would build
@@ -176,14 +214,20 @@
       );
 
       ##########################################################################
-      ## PACKAGES — the upstream C readsb reference build (01.12).
+      ## PACKAGES — the upstream C readsb reference build (01.12) and the C
+      ## oracle harness programs built from the same sources (02.2).
       ##########################################################################
       packages = builtins.listToAttrs (
         map (system: {
           name = system;
-          value = {
-            readsb-reference = mkReadsbReference (import nixpkgs { inherit system; });
-          };
+          value =
+            let
+              pkgs = import nixpkgs { inherit system; };
+            in
+            {
+              readsb-reference = mkReadsbReference pkgs;
+              readsb-harness = mkReadsbHarness pkgs;
+            };
         }) systems
       );
 
@@ -226,6 +270,10 @@
               # The C readsb reference build (01.12), shared by both shells
               # via OXIDE1090_READSB_REFERENCE for the 01.13 difftest harness.
               readsbReference = self.packages.${system}.readsb-reference;
+
+              # The C oracle harness programs (02.2), shared by both shells
+              # via OXIDE1090_READSB_HARNESS (a directory of programs).
+              readsbHarness = self.packages.${system}.readsb-harness;
 
               corePkgs = chk.enabledPackages or [ ];
 
@@ -274,6 +322,7 @@
                     export PATH="${toolchain}/bin:$PATH"
 
                     export OXIDE1090_READSB_REFERENCE="${readsbReference}/bin/readsb"
+                    export OXIDE1090_READSB_HARNESS="${readsbHarness}/bin"
 
                     alias pre-commit="pre-commit run --all-files"
                   '';

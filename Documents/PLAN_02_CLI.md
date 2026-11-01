@@ -197,14 +197,15 @@ entry for `oxide1090-difftest`), `Cargo.lock`, `agents.md` (difftest paragraph o
 **What:**
 
 - **`harness/Makefile`** (invoked by the derivation with `READSB_SRC=<readsb-src>`):
-  - builds readsb's objects with readsb's own `CFLAGS` (copy the x86_64/aarch64 Linux branch
-    of readsb's Makefile: `-std=c11 -W -Wall -Werror -fno-common -O2`, `-D_GNU_SOURCE
-    -D_DEFAULT_SOURCE -D_FORTIFY_SOURCE=2`, `-DMODES_READSB_VERSION=...` with the same
-    override string as the reference, plus the aarch64 `-DSC16Q11_TABLE_BITS=8`);
+  - copies `READSB_SRC` to a writable build directory and runs **readsb's own Makefile** there
+    with the same overrides as `mkReadsbReference` (`READSB_VERSION`, `DISABLE_INTERACTIVE=no`),
+    so the objects carry exactly the reference's flags on each architecture;
+  - reads readsb's final `CFLAGS` back out of its Makefile (`make --eval` printing rule) for
+    compiling the harness programs;
   - archives every object except `readsb.o`, `sdr_ifile.o`, and `sdr_beast.o` into
     `libreadsb.a`;
-  - compiles each `harness/*.c` with `-I$(READSB_SRC) -Wno-return-type` and links it against
-    `libreadsb.a -pthread -lm -lrt -lzstd -lz -lncurses`.
+  - compiles each `harness/*.c` with those `CFLAGS`, `-I<build dir> -Wno-return-type`, and
+    links it against `libreadsb.a -pthread -lm -lrt -lzstd -lz -lncurses`.
 - **`flake.nix`:** add `mkReadsbHarness` (a `stdenv.mkDerivation`, `src = ./harness`, the same
   `buildInputs` as `mkReadsbReference`, `READSB_SRC = readsb-src`, `dontStrip = true`) and
   expose it as `packages.<system>.readsb-harness`. Both dev shells export
@@ -218,7 +219,8 @@ entry for `oxide1090-difftest`), `Cargo.lock`, `agents.md` (difftest paragraph o
     `"<escaped>"` or `(null)`, `uuid` as 48 bytes hex.
   - It also prints `net_connectors[]` (count, then each connector's parse-set members),
     `ifile.*`, and `BeastSettings.*`.
-  - `HARNESS_STAGE=defaults` stops after `configSetDefaults`.
+  - `HARNESS_STAGE=defaults` stops after `configSetDefaults`; `HARNESS_STAGE=parse` stops
+    after `parseCommandLine` (used by 02.8/02.9, before `configAfterParse` is ported).
   - Exit codes and stderr pass through unchanged: parse errors still `exit()` inside readsb's
     code.
 - **`harness/config_fields.inc`:** one `DUMP(field)` line per **configuration** field of
@@ -227,9 +229,14 @@ entry for `oxide1090-difftest`), `Cargo.lock`, `agents.md` (difftest paragraph o
   stats, tables, eventfds, `startup_time*`, `synthetic_now`) are excluded and listed in a
   comment block at the top. The list is hand-maintained, sorted in `struct _Modes`
   declaration order.
-- **`harness/cparse_oracle.c`:** reads lines `<func> <base?> <input-hex>` from stdin, where
-  func is one of `strtol`, `strtoll`, `strtoul`, `strtod`, `atoi`, `atof`. For each it prints
-  `<result> <consumed-bytes> <errno>`, with doubles as `%a` and signed integers in decimal.
+- **`harness/cparse_oracle.c`:** reads lines `<func> <base> <input-hex>` from stdin, where
+  func is one of `strtol`, `strtoll`, `strtoul`, `strtod`, `atoi`, `atof`. `base` is always
+  present and ignored by `strtod`/`atoi`/`atof`; the decoded input contains no NUL byte.
+  `errno` is zeroed before each call. Output, one line per input: `strtol`/`strtoll`
+  `%ld %td %d` (value, consumed bytes, errno); `strtoul` `%lu %td %d`; `strtod` `%a %td %d`;
+  `atoi` `%d`; `atof` `%a`.
+- **Escaping in `config_dump`:** `char *` values print as `"..."` with bytes 0x20-0x7e
+  (except `"` and `\`) literal and every other byte as `\xHH` (lowercase hex).
 - **`harness/README.md`:** one short section listing the programs, the I/O contract of each,
   and how to rebuild. This file is durable reference material for later harness additions.
 
@@ -774,3 +781,18 @@ networked `cargo xtask ci` run is owed before the merge.
   (`{ var }`), and `NotADirectory` / `NotAFile` were added, so one error type serves both
   locators. No caller outside the crate used the old variants.
 - Tests: 245 workspace tests (nextest), up from 216.
+
+### 02.2
+
+- `readsb-harness` builds readsb's objects with readsb's own Makefile (exact reference
+  flags), reads its final `CFLAGS` back, archives everything but `readsb.o`, `sdr_ifile.o`,
+  `sdr_beast.o` into `libreadsb.a`, and compiles every `harness/*.c` against it.
+- `config_fields.inc`: 232 entries (230 fields, connectors, uuid); `HARNESS_STAGE=defaults`
+  prints 241 lines including `ifile.*` and `BeastSettings.*`. Added `beast_serial` and
+  `beast_baudrate` (set by the Beast option handler); excluded `net_connectors_size`
+  (capacity only) and the compiled-out `enable_agc` / `ppm_error`.
+- Prettier treats `.inc` as HTML and reflowed the field list, so `harness/config_fields.inc`
+  is excluded from the pre-commit hooks in `flake.nix`.
+- `config_dump` stderr and exit code matched the reference byte-for-byte on every error case
+  tried (unknown/ambiguous/missing-argument options, connector errors, device-order errors,
+  `--write-state-every`).

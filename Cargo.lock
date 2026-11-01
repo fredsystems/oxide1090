@@ -91,9 +91,11 @@ version = "0.1.0"
 dependencies = [
  "oxide1090-bits",
  "oxide1090-commb",
+ "oxide1090-conv",
  "oxide1090-crc",
  "oxide1090-difftest",
  "oxide1090-icao-filter",
+ "oxide1090-log",
  "oxide1090-modeac",
  "oxide1090-modes-message",
 ]

@@ -11,8 +11,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct DecodeStats {
     /// Airborne position messages dropped by the CPR filter
-    /// (`stats_current.cpr_filtered`). Written by the extended squitter
-    /// decoder, which arrives in Task 03.9; nothing in the frame-level decode
-    /// touches it.
+    /// (`stats_current.cpr_filtered`). Written only by the airborne position
+    /// decoder (`mode_s.c:1075`), exactly where C increments it.
     pub cpr_filtered: u64,
 }

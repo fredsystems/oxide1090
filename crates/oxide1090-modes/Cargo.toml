@@ -14,8 +14,10 @@ workspace = true
 [dependencies]
 oxide1090-bits = { workspace = true }
 oxide1090-commb = { workspace = true }
+oxide1090-conv = { workspace = true }
 oxide1090-crc = { workspace = true }
 oxide1090-icao-filter = { workspace = true }
+oxide1090-log = { workspace = true }
 oxide1090-modeac = { workspace = true }
 oxide1090-modes-message = { workspace = true }
 

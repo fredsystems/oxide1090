@@ -44,7 +44,9 @@ use oxide1090_modeac::INVALID_ALTITUDE;
 use oxide1090_modes_message::{AirGround, DecodeResult, ModesMessage};
 
 use crate::config::FixDf;
+use crate::es::decode_extended_squitter;
 use crate::fields::{decode_ac13_field, set_squawk_from_id13};
+use crate::stats::DecodeStats;
 
 /// The downlink format of a frame: its first five bits (`getbits(msg, 1, 5)`).
 pub(crate) const fn downlink_format(msg: &[u8; 14]) -> u8 {
@@ -110,8 +112,9 @@ pub(crate) fn fix_df17_msgtype(
 /// the downlink format carries, in `decodeModesMessage`'s order.
 ///
 /// Reads `msg`, `msgtype`, `decode_result`, and the fields the CRC stage
-/// set (`addr`, `maybe_addr`, `iid`, `correctedbits`).
-pub(crate) fn decode_fields(mm: &mut ModesMessage) {
+/// set (`addr`, `maybe_addr`, `iid`, `correctedbits`). `stats` is for the
+/// extended squitter decoders.
+pub(crate) fn decode_fields(mm: &mut ModesMessage, stats: &mut DecodeStats) {
     let df = mm.msgtype;
 
     // AA (Address announced)
@@ -201,7 +204,7 @@ pub(crate) fn decode_fields(mm: &mut ModesMessage) {
     // ME (message, extended squitter)
     if matches!(df, 17 | 18) {
         mm.me = *me_field(&mm.msg);
-        decode_extended_squitter(mm);
+        decode_extended_squitter(mm, stats);
     }
 
     // MV (message, ACAS)
@@ -277,28 +280,17 @@ fn decode_flight_status(mm: &mut ModesMessage) {
     }
 }
 
-/// The start of `decodeExtendedSquitter`: the ME type code.
-///
-/// Placeholder until Task 03.9, which ports the rest: the DF18 control-field
-/// handling (address type, source, and the IMF bit) and the type-code
-/// sub-decoders, several of which also set `mesub`. Until then a DF17 or DF18
-/// carries only `metype`, and a DF18's address type stays as the CRC stage
-/// left it.
-fn decode_extended_squitter(mm: &mut ModesMessage) {
-    mm.metype = getbits::<1, 5, 7>(&mm.me);
-}
-
 #[cfg(test)]
 mod tests {
     use oxide1090_crc::{CrcTables, ErrorCorrection, MessageBits};
     use oxide1090_modes_message::{AirGround, DecodeResult};
 
     use super::{
-        decode_extended_squitter, decode_fields, downlink_format, fix_df17_msgtype, message_bits,
-        message_bits_as_int,
+        decode_fields, downlink_format, fix_df17_msgtype, message_bits, message_bits_as_int,
     };
     use crate::config::FixDf;
     use crate::frames::{flip, hex, message};
+    use crate::stats::DecodeStats;
 
     const KLM1023: &str = "8d4840d6202cc371c32ce0576098";
 
@@ -398,14 +390,14 @@ mod tests {
         let mut mm = message(hex(KLM1023), 112);
         mm.msgtype = 17;
         mm.decode_result = DecodeResult::Bad;
-        decode_fields(&mut mm);
+        decode_fields(&mut mm, &mut DecodeStats::default());
         assert_eq!(mm.aa, 0x0048_40d6);
         assert_eq!(mm.maybe_addr, 0x0048_40d6);
         assert_eq!(mm.addr, 0);
 
         let mut mm = message(hex(KLM1023), 112);
         mm.msgtype = 17;
-        decode_fields(&mut mm);
+        decode_fields(&mut mm, &mut DecodeStats::default());
         assert_eq!(mm.addr, 0x0048_40d6);
     }
 
@@ -425,7 +417,7 @@ mod tests {
             msg[0] = 0x58 | ca;
             let mut mm = message(msg, 56);
             mm.msgtype = 11;
-            decode_fields(&mut mm);
+            decode_fields(&mut mm, &mut DecodeStats::default());
             assert_eq!(mm.ca, u32::from(ca));
             assert_eq!(mm.airground, expected, "CA {ca}");
         }
@@ -437,24 +429,11 @@ mod tests {
         // format's fields.
         let mut mm = message([0xff; 14], 112);
         mm.msgtype = 19;
-        decode_fields(&mut mm);
+        decode_fields(&mut mm, &mut DecodeStats::default());
         assert_eq!(mm, {
             let mut expected = message([0xff; 14], 112);
             expected.msgtype = 19;
             expected
         });
-    }
-
-    #[test]
-    fn extended_squitter_placeholder_sets_only_the_type_code() {
-        let mut mm = message(hex(KLM1023), 112);
-        mm.me = [0x20, 0x2c, 0xc3, 0x71, 0xc3, 0x2c, 0xe0];
-        decode_extended_squitter(&mut mm);
-        assert_eq!(mm.metype, 4);
-        assert_eq!(mm.mesub, 0);
-
-        mm.me = [0xf8, 0, 0, 0, 0, 0, 0];
-        decode_extended_squitter(&mut mm);
-        assert_eq!(mm.metype, 31);
     }
 }

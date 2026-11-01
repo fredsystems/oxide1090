@@ -157,13 +157,6 @@ pub(crate) fn decode_ac13_field(ac13_field: u32) -> DecodedAltitude {
 
 /// Decodes the 12-bit AC altitude field of DF17 and others
 /// (`decodeAC12Field`); the unit is always [`AltitudeUnit::Feet`].
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "first used by the extended squitter decoder in Task 03.9"
-    )
-)]
 pub(crate) fn decode_ac12_field(ac12_field: u32) -> DecodedAltitude {
     let q_bit = ac12_field & 0x10 != 0; // Bit 48 = Q
 

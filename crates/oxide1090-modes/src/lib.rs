@@ -17,8 +17,14 @@
 //! messages. The filter is state: an address a frame adds changes how later
 //! frames are judged, so a test input is an ordered sequence, not a set.
 //!
-//! This crate does no I/O and logs nothing. The Comm-B decode of DF20 and
-//! DF21 is `oxide1090-commb`'s.
+//! This crate does no I/O. Its one diagnostic is the rejected-callsign line
+//! of the identification decoder, on the `Callsign` debug category of
+//! `oxide1090-log`. The Comm-B decode of DF20 and DF21 is `oxide1090-commb`'s.
+//!
+//! The extended squitter decoders (`es`) are the port of the rest of
+//! `mode_s.c`: DF17 and DF18's ME field, by type code. [`decode_mode_a_message`]
+//! is `decodeModeAMessage` of `mode_ac.c`, for the 2-byte Mode A/C frames the
+//! input path hands over.
 //!
 //! # Layout of the crate
 //!
@@ -28,23 +34,22 @@
 //!   source policy;
 //! - `score`: `scoreModesMessage`;
 //! - `df`: the downlink-format helpers and the per-format field decoding;
-//! - `fields`: the identity and altitude field decoders.
-//!
-//! # Not yet ported
-//!
-//! The extended squitter sub-decoders and `decodeModeAMessage` arrive in
-//! Task 03.9. Until then a DF17 or DF18 that gets past the CRC stage has only
-//! its raw fields and `metype` set.
+//! - `es`: the extended squitter decoders, one module per message family;
+//! - `fields`: the identity and altitude field decoders;
+//! - `mode_a`: [`decode_mode_a_message`].
 
 mod config;
 mod decoder;
 mod df;
+mod es;
 mod fields;
 #[cfg(test)]
 mod frames;
+mod mode_a;
 mod score;
 mod stats;
 
 pub use config::{DecodeAll, DecodeConfig, FixDf, GarbagePorts, NetIngest, NetVerbatim};
 pub use decoder::Decoder;
+pub use mode_a::decode_mode_a_message;
 pub use stats::DecodeStats;

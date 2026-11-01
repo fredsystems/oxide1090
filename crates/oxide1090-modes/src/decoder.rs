@@ -75,7 +75,7 @@ const BOGUS_DF18_END: u32 = 0x0089_9200;
 /// (`modesChecksumInit`) and the ICAO address filter (`icaoFilterInit`), plus
 /// the [`DecodeConfig`]. Decode reads nothing else: no aircraft table, no
 /// receiver state, and no clock. Its only side effects are on the message, the
-/// ICAO filter, and (from Task 03.9) the [`DecodeStats`] passed in.
+/// ICAO filter, and the [`DecodeStats`] passed in.
 #[derive(Debug, Clone)]
 pub struct Decoder {
     crc: CrcTables,
@@ -119,6 +119,16 @@ impl Decoder {
         &self.config
     }
 
+    /// The configuration, for the caller to change between frames, as C
+    /// changes the `Modes.*` settings between calls to `decodeModesMessage`.
+    ///
+    /// Changing it does not touch the ICAO filter, which a new [`Decoder`]
+    /// would start empty. The CRC error-correction level is not part of the
+    /// configuration: it sizes the CRC tables and is fixed at construction.
+    pub const fn config_mut(&mut self) -> &mut DecodeConfig {
+        &mut self.config
+    }
+
     /// Scores how plausible a frame looks (`scoreModesMessage`): see
     /// [`score_message`](crate::score) for the values.
     ///
@@ -144,10 +154,10 @@ impl Decoder {
     /// the later fields stay as they were; with [`DecodeAll::Enabled`] it
     /// carries on decoding, and the result is the last rejection's.
     ///
-    /// `stats` is for the extended squitter decoder (Task 03.9); frame-level
-    /// decode never touches it.
-    pub fn decode(&mut self, mm: &mut ModesMessage, _stats: &mut DecodeStats) -> DecodeResult {
-        match self.decode_frame(mm) {
+    /// `stats` is for the extended squitter decoder, which counts the airborne
+    /// positions the CPR filter drops; nothing else in decode touches it.
+    pub fn decode(&mut self, mm: &mut ModesMessage, stats: &mut DecodeStats) -> DecodeResult {
+        match self.decode_frame(mm, stats) {
             ControlFlow::Break(result) => result,
             ControlFlow::Continue(()) => mm.decode_result,
         }
@@ -155,7 +165,11 @@ impl Decoder {
 
     /// The body of `decodeModesMessage`. `Break` is a `decode_return` that
     /// returned; `Continue` is the end of the function.
-    fn decode_frame(&mut self, mm: &mut ModesMessage) -> ControlFlow<DecodeResult> {
+    fn decode_frame(
+        &mut self,
+        mm: &mut ModesMessage,
+        stats: &mut DecodeStats,
+    ) -> ControlFlow<DecodeResult> {
         if self.config.net_verbatim == NetVerbatim::Enabled {
             // Preserve the original uncorrected copy for later forwarding
             mm.verbatim = mm.msg;
@@ -188,7 +202,7 @@ impl Decoder {
         self.check_crc(mm, df, msgbits)?;
 
         // decode the bulk of the message
-        decode_fields(mm);
+        decode_fields(mm, stats);
 
         if mm.decode_result == DecodeResult::Accepted
             && mm.correctedbits == 0
@@ -675,8 +689,11 @@ mod tests {
         assert_eq!(mm.cf, 0);
         assert_eq!(mm.aa, KLM_ADDR);
         assert_eq!(mm.addr, KLM_ADDR);
-        assert_eq!(mm.addrtype, AddrType::AdsbIcao);
-        assert_eq!(mm.source, DataSource::Adsb);
+        // Control field 0 is an ADS-B message from a non-transponder device.
+        assert_eq!(mm.addrtype, AddrType::AdsbIcaoNt);
+        assert_eq!(mm.source, DataSource::Nt);
+        assert_eq!(mm.metype, 4);
+        assert_eq!(mm.category, 0xa0);
         // CA is a DF11/DF17 field only.
         assert_eq!(mm.ca, 0);
         assert!(!knows(&decoder, KLM_ADDR));
@@ -1247,15 +1264,18 @@ mod tests {
     #[test]
     fn df18_is_exempt_from_the_untimestamped_garbage_rule() {
         // DF18 is garbage here only when its address type is
-        // `AdsbIcaoNt`, which the extended squitter decoder (Task 03.9) sets
-        // from the control field.
-        let mut body = vec![0x90, 0x48, 0x40, 0xd6];
-        body.extend_from_slice(&[0x20, 0x2c, 0xc3, 0x71, 0xc3, 0x2c, 0xe0]);
-        let frame = with_syndrome(&body, MessageBits::Long, 0);
-        let mut decoder = garbage_decoder(NetIngest::Enabled, GarbagePorts::Unset);
-        let mm = run_with(&mut decoder, remote_message(frame, 0));
-        assert_eq!(mm.msgtype, 18);
-        assert_eq!(mm.garbage, 0);
+        // `AdsbIcaoNt`, which the extended squitter decoder sets from control
+        // field 0.
+        for (control_field, garbage) in [(0_u8, 1), (1, 0), (2, 0), (3, 0), (5, 0), (6, 0), (7, 0)]
+        {
+            let mut body = vec![0x90 | control_field, 0x48, 0x40, 0xd6];
+            body.extend_from_slice(&[0x20, 0x2c, 0xc3, 0x71, 0xc3, 0x2c, 0xe0]);
+            let frame = with_syndrome(&body, MessageBits::Long, 0);
+            let mut decoder = garbage_decoder(NetIngest::Enabled, GarbagePorts::Unset);
+            let mm = run_with(&mut decoder, remote_message(frame, 0));
+            assert_eq!(mm.msgtype, 18);
+            assert_eq!(mm.garbage, garbage, "control field {control_field}");
+        }
     }
 
     #[test]
@@ -1274,7 +1294,7 @@ mod tests {
             let mut decoder = garbage_decoder(NetIngest::Disabled, garbage_ports);
             let mm = run_with(&mut decoder, remote_message(frame, 5));
             assert_eq!(mm.garbage, expected, "{addr:#08x} {garbage_ports:?}");
-            assert_eq!(mm.source, DataSource::Adsb);
+            assert_eq!(mm.source, DataSource::Nt);
 
             // Local messages are never flagged.
             let mut local = remote_message(frame, 5);

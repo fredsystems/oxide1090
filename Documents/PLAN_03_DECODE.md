@@ -775,3 +775,31 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
 - Smoke differential (`tests/df_smoke.rs`): 13 scenarios, 5,028 non-ES frames, 0
   mismatches. Eight deliberate mutations were each caught (the DF18 hex-range garbage rule
   is reachable only in unit tests until 03.9). Tests: 77 unit tests; workspace 513.
+
+### 03.9
+
+- Ported `decodeExtendedSquitter` with DF18 CF handling and `setIMF`, every ES sub-decoder
+  (`src/es/**`, one module per message family), the movement-field decoders, and
+  `decode_mode_a_message`. Added `Decoder::config_mut`, and the `cpr_filtered` stat is
+  written where C increments it. 03.8's temporary `dead_code` expect is removed.
+- Float fidelity: `sqrtf` of the double sum narrowed to float, `atan2f(..) * 180.0f /
+  (float)M_PI` in f32 (`std::f32::consts::PI` asserted bit-identical to `(float)M_PI`), and
+  double-to-float narrowing points as in C. There are five scoped `#[expect]` attributes:
+  `suboptimal_flops` / `manual_midpoint` on C's literal expressions, and one
+  `too_many_arguments` on a test helper.
+- sdre-rust-adsb-parser disagrees with C in places, and C wins (noted in `tests/es.rs`):
+  - sdre reads the vertical-rate source bit backwards;
+  - sdre computes speed and heading without C's `+0.5` and f32 rounding;
+  - sdre trims the callsign;
+  - sdre reports TCAS engaged where C leaves the mode bits alone;
+  - C treats surface movement 1 as a valid 0 ground speed.
+  All 14 sdre frames are covered (the plan said 10).
+- Smoke differential: 385,562 frames, 0 mismatches. It covers every type code and subtype, a
+  velocity grid at step 7 including supersonic, all 65,536 Mode A/C codes, mid-stream config
+  changes, and DF18 control fields. A `sqrtf` narrowing mutation was caught.
+- `es/convert.rs` duplicates `oxide1090-commb`'s private narrowing helpers. A shared home
+  would be `oxide1090-conv`, which Task 03 may not edit; this is left for a later task.
+  `tests/df_smoke.rs` (about 2,170 lines) is folded into `tests/support/` by 03.11, whose
+  scope already covers it.
+- Two stale "arrives in 03.9" doc lines were fixed during review.
+- Tests: workspace 624.

@@ -1055,3 +1055,18 @@ networked `cargo xtask ci` run is owed before the merge.
 - The known gap has its own test, `compat_gap_c_segfaults_after_write_json_globe_index`: C
   dies with SIGSEGV, while oxide1090 exits 1 with identical output.
 - Tests: 696 workspace tests.
+
+### 02.13
+
+- `tests/corpus.rs` and `tests/support/gen.rs`: 5,000 deterministic argument lists (4,000
+  readsb, 1,000 viewadsb, alternating `readsb`/`oxide1090`-style argv0 values).
+- Every list is compared against `config_dump` (default stage): exit code, normalised
+  stderr, and the full dump.
+- The 2,523 lists that exit while parsing are also compared between the reference binary
+  and the `oxide1090` binary, on full captures.
+- Outcome mix: 1,573 parsed, 904 exited in `configAfterParse`, 2,523 exited while parsing,
+  with about 40 distinct error shapes. 0 mismatches, in 3.5 s.
+- `--snip` and `--write-json-globe-index` are excluded under every spelling (stdin, and the
+  C segfault gap). A deliberate argv0 change produced 2,370 mismatches before it was
+  reverted.
+- Tests: 698 workspace tests.

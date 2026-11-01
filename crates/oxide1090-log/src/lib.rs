@@ -50,12 +50,17 @@
 //! # Program output (stdout and stderr)
 //!
 //! [`out::write`], [`out::line`], and [`out::flush`] write to a separate,
-//! buffered, never-prefixed stdout channel for byte-exact program output
-//! (help text, `--raw`, `--show-only`, stats display).
+//! buffered ([`out::OutChannel`]), never-prefixed stdout channel for
+//! byte-exact program output (help text, `--raw`, `--show-only`, stats
+//! display).
 //! [`out::err_write`], [`out::err_line`], and [`out::err_flush`] are the
 //! equivalent, unleveled channel for stderr, for multi-line output that
 //! belongs there instead (usage text printed on a CLI error, mirroring
-//! readsb's usage-on-error output).
+//! readsb's usage-on-error output). The stderr channel is write-through
+//! ([`out::ErrChannel`]), like C's unbuffered stderr, so it keeps program
+//! order relative to the diagnostic log, which also writes to stderr
+//! directly; [`out::err_flush`] is effectively a no-op kept for API
+//! stability.
 //!
 //! # Testing against this crate
 //!

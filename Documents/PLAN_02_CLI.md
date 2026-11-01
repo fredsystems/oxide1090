@@ -813,3 +813,12 @@ networked `cargo xtask ci` run is owed before the merge.
 - The aarch64 cast branch compiles only on aarch64 and has not been run here (no
   cross toolchain); owed with the first aarch64 CI run.
 - Tests: 303 workspace tests.
+
+### 02.4
+
+- New `ErrChannel<W>` (write-through: one `write_all` per `write`/`line` call under the
+  lock; a `line` is a single write even past the 1 KiB stack buffer) backs the global
+  `err_*` functions; `OutChannel` (stdout) keeps its buffering; `err_flush` stays for API
+  stability. An ordering test shares one recorder between an `ErrChannel` and a `Logger`
+  and checks program order.
+- `cargo xtask bogus` / `help` output unchanged. Tests: 309 workspace tests.

@@ -20,6 +20,7 @@
 use crate::build::prepare_error_table;
 use crate::checksum::{MessageBits, single_bit_syndromes};
 use crate::error_info::{ErrorInfo, NO_ERRORS};
+use crate::syndrome_index::SyndromeIndex;
 
 /// How many bit errors the tables correct (`Modes.nfix_crc`: 0, 1, or 2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -59,6 +60,8 @@ pub struct CrcTables {
     correction: ErrorCorrection,
     short: Vec<ErrorInfo>,
     long: Vec<ErrorInfo>,
+    short_index: SyndromeIndex,
+    long_index: SyndromeIndex,
 }
 
 impl CrcTables {
@@ -71,14 +74,20 @@ impl CrcTables {
                 correction,
                 short: Vec::new(),
                 long: Vec::new(),
+                short_index: SyndromeIndex::new(&[]),
+                long_index: SyndromeIndex::new(&[]),
             };
         };
 
         let syndromes = single_bit_syndromes();
+        let short = prepare_error_table(&syndromes, MessageBits::Short, max_correct, max_detect);
+        let long = prepare_error_table(&syndromes, MessageBits::Long, max_correct, max_detect);
         Self {
             correction,
-            short: prepare_error_table(&syndromes, MessageBits::Short, max_correct, max_detect),
-            long: prepare_error_table(&syndromes, MessageBits::Long, max_correct, max_detect),
+            short_index: SyndromeIndex::new(&short),
+            long_index: SyndromeIndex::new(&long),
+            short,
+            long,
         }
     }
 
@@ -114,14 +123,13 @@ impl CrcTables {
             return Some(&NO_ERRORS);
         }
 
-        let table = match bits {
-            MessageBits::Short => &self.short,
-            MessageBits::Long => &self.long,
+        let (table, index) = match bits {
+            MessageBits::Short => (&self.short, &self.short_index),
+            MessageBits::Long => (&self.long, &self.long_index),
         };
-        table
-            .binary_search_by_key(&syndrome, |entry| entry.syndrome)
-            .ok()
-            .and_then(|index| table.get(index))
+        index
+            .find(syndrome)
+            .and_then(|position| table.get(position))
     }
 }
 

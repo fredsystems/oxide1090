@@ -1013,7 +1013,6 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
 | `getbits_at` | 1.825 | 1.472 | 5.045 | 0.292 |
 | `getbit_at` | 0.705 | 0.520 | 0.538 | 0.967 |
 
-
 ### 03.19
 
 - `IcaoFilter::add` probes and writes in one pass (a private `insert` returning `Stored` /
@@ -1039,3 +1038,28 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
     meaningful check.
 - `diagnose_one_bit_hit` reproduced as 6-11% slower than C, which is real; it is scheduled
   as 03.20.
+
+### 03.20
+
+- `CrcTables::diagnose` now looks syndromes up in a private `SyndromeIndex`
+  (`src/syndrome_index.rs`). It is an open-addressed Fibonacci-hash index from syndrome to
+  position in the sorted table, with at least 2x slots and linear probing. The sorted tables
+  (`short_table()` / `long_table()`) and `diagnose`'s contract are unchanged. It costs up to
+  64 KiB extra at `TwoBit`.
+- Deviation: the plan's candidate list (binary search variants, a separate syndrome Vec) was
+  measured and could not reach C without `unsafe`. LLVM turns the safe branch-light loops back
+  into branches, and branchy forms win only by memorising the replayed bench and then regress
+  the two-bit table 3x. The hash index was accepted at review.
+- Tests: every entry is found at its position; a binary search agrees on every nearby
+  syndrome; the empty index finds nothing; `tests/c_tables.rs` and `tests/c_decode.rs` pass.
+
+| Bench ID | 03.13 Rust | New Rust | C (re-run) | New Rust/C |
+| --- | --- | --- | --- | --- |
+| `modes_checksum_56` | 1.517 | 1.495 | 2.788 | 0.54 |
+| `modes_checksum_112` | 6.301 | 6.306 | 9.338 | 0.68 |
+| `diagnose_one_bit_hit` | 3.505 | 0.592 | 3.207 | 0.18 |
+| `diagnose_one_bit_miss` | 3.451 | 0.588 | 3.568 | 0.16 |
+| `diagnose_two_bit_hit` | 7.046 | 0.663 | 18.607 | 0.04 |
+| `diagnose_two_bit_miss` | 7.005 | 0.831 | 18.953 | 0.04 |
+
+- The numbers held across a full rebuild and after the module move. Tests: workspace 1,132.

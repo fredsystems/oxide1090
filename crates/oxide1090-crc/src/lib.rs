@@ -21,6 +21,7 @@
 mod build;
 mod checksum;
 mod error_info;
+mod syndrome_index;
 mod tables;
 
 pub use checksum::{CRC_TABLE, MessageBits, modes_checksum, single_bit_syndromes};

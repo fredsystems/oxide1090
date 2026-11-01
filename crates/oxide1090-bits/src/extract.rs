@@ -42,6 +42,14 @@ const fn buffer_covers(last_bit: u32, n: usize) -> bool {
     true
 }
 
+/// The bit length of a buffer of `n` bytes, saturating at `usize::MAX`.
+const fn bit_length(n: usize) -> usize {
+    match n.checked_mul(8) {
+        Some(bits) => bits,
+        None => usize::MAX,
+    }
+}
+
 /// `u32` -> `usize`, saturating. Every caller has already range-checked its
 /// argument, so saturation never happens; it only keeps the helper total.
 #[inline]
@@ -206,15 +214,14 @@ pub fn getbits_at<const N: usize>(
     Ok(extract_bits(data, first, last))
 }
 
+/// One comparison against the buffer's bit length, computed at compile time.
+/// A `last` that does not fit a `usize` is past the end of any buffer.
 #[inline]
 fn check_end<const N: usize>(last: u32) -> Result<(), BitRangeError> {
-    if buffer_covers(last, N) {
-        Ok(())
-    } else {
-        Err(BitRangeError::PastEnd {
-            last,
-            len_bits: N.saturating_mul(8),
-        })
+    let len_bits = const { bit_length(N) };
+    match usize::try_from(last) {
+        Ok(position) if position <= len_bits => Ok(()),
+        _ => Err(BitRangeError::PastEnd { last, len_bits }),
     }
 }
 

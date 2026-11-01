@@ -977,3 +977,16 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
 - Three IDs are slower than C: `getbit_at`, `icao_add`, and `diagnose_one_bit_hit` (the
   last overlapping C's range). They are scheduled as performance subtasks 03.18 and 03.19;
   library code was not changed in 03.13.
+
+### 03.18
+
+- The runtime range check of `getbit_at`/`getbits_at` is now one comparison against
+  `const { bit_length(N) }` (`checked_mul`, no loop). The compile-time asserts are unchanged.
+
+| Bench ID | 03.13 Rust | New Rust | C (re-run) | New Rust/C |
+| --- | --- | --- | --- | --- |
+| `getbits_9_32` | 0.260 | 0.254 | 0.289 | 0.880 |
+| `getbits_25_56` | 0.184 | 0.180 | 0.185 | 0.971 |
+| `getbit_33` | 0.142 | 0.136 | 0.202 | 0.675 |
+| `getbits_at` | 1.825 | 1.472 | 5.045 | 0.292 |
+| `getbit_at` | 0.705 | 0.520 | 0.538 | 0.967 |

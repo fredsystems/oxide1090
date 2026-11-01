@@ -2,7 +2,7 @@
 
 ## Status
 
-`Planned`. Depends on: 01, 02 (02.1 and 02.2 only; see Execution Model).
+`In progress` (branch `task-03/decode`). Depends on: 01, 02 (02.1 and 02.2 only; see Execution Model).
 
 ## Goal
 
@@ -621,4 +621,23 @@ branch, followed by `git merge --ff-only` on `main`.
 
 ## Completion Notes
 
-None yet.
+Environment note: this machine has no network, so `cargo xtask ci`'s `deny` step cannot fetch
+the advisory database; each subtask runs the full sequence with `cargo deny --locked
+--offline check` in its place. A networked `cargo xtask ci` run is owed before the merge.
+
+### 03.1
+
+- `decode_dump` mirrors the Beast network input path (`decodeBinMessage` in `net_io.c`:
+  `netGetMM` zeroed message, zero-padded `msg`, `remote`, `timestamp`, `msgbits`) and
+  `modesInit`'s init order (`modesChecksumInit`, `icaoFilterInit`, `modeACInit`, the
+  `show_only` seed). It prints 188 leaf fields per frame (pointer members omitted), verified
+  in declaration order by script; `_Static_assert(sizeof(struct modesMessage) == 600)`.
+- `score <n>` is `scoreModesMessage`'s return (run on a copy, since scoring may flip a bit);
+  the `score=` field is `mm->score`, which only the demodulator sets.
+- Deviation from the plan's wording: `msgbits` is preset before decode, so an all-zero frame
+  (which returns before decode assigns it) keeps the preset value. The Rust interpreter in
+  03.11 performs the identical setup, so the comparison is unaffected.
+- `crc_dump` unity-includes `crc.c`; its tables reproduce the audit dump byte-for-byte
+  (one-bit 51/107, two-bit 1326/3831 entries). `commb_dump` unity-includes `comm_b.c` to
+  print each candidate's score.
+- `ND` (a `struct modesMessage` field) added to `.dictionary.txt` for codespell.

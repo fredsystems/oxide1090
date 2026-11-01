@@ -216,6 +216,219 @@ score <candidate> <n>   (nine lines)
 - The field dump has decode_dump's format, including the `callsign` rule. A malformed request prints
   `error <line>`.
 
+## Bench programs
+
+C counterparts of the Rust benches (Tasks 03.13 and 03.14). Each times readsb's real functions, built
+with readsb's `-O2` `CFLAGS` like every other harness program, over the same binary input file the
+Rust bench writes, so the two sides see identical input. `bench.h` holds the shared helpers.
+
+All seven share one contract:
+
+```text
+<program> <input-file> <iterations>
+```
+
+- `iterations` is a positive decimal integer: the number of timed passes over the records. The
+  program first runs one untimed warm-up pass of each function, then times `iterations` passes with
+  `clock_gettime(CLOCK_MONOTONIC)`.
+- stdout is one line per measured function, `<id> <ns-per-op>`, with `ns-per-op` a decimal number with
+  three decimals: elapsed time divided by (`iterations` times the operations in a pass). One
+  operation is one record unless the table below says otherwise. The lines come in the order of the
+  tables below.
+- stderr carries only readsb's own messages (the `nfix` 2 table build writes `Preparing error
+  correction tables.. done.`) and error text. Exit status is 0 on success and 2 on a usage error or
+  an unreadable or invalid input file; the program then prints one line on stderr saying why.
+- Every result is folded into a volatile sink once per pass so the compiler cannot drop the work.
+- The input file is little-endian throughout: an 8-byte header, then `count` fixed-size records with
+  no padding between them. The file length must be exactly `8 + count * record size`, and `count`
+  must be non-zero.
+
+```text
+offset 0  4 bytes  magic (ASCII, per program, below)
+offset 4  4 bytes  u32 record count
+offset 8  ...      records
+```
+
+Records are described by offset within the record. Reserved bytes (`pad`) are written as zero and
+ignored. Where a bench validates its input (stated per program), a violation exits 2 before any
+timing.
+
+readsb's asserts are live (it is built without `NDEBUG`), as they are in the reference binary:
+`getbits`, `modesChecksum`, and `modesChecksumDiagnose` check their arguments and abort on a bad one,
+so a generator must keep to the stated ranges.
+
+### bench_bits
+
+Magic `OBBT`. Times `getbit` and `getbits`, the `static inline` helpers in `mode_s.h`. Record size 16.
+
+| Offset | Size | Field | Meaning                                                        |
+| ------ | ---- | ----- | -------------------------------------------------------------- |
+| 0      | 14   | frame | a Mode S frame (zero-padded when shorter than 14 bytes)        |
+| 14     | 1    | first | first bit of the runtime range; also the bit `getbit_at` reads |
+| 15     | 1    | last  | last bit of the runtime range                                  |
+
+Validated: `1 <= first <= last <= 112` and `last - first <= 31`.
+
+| Bench ID        | Operation (per record)                                                               | Rust bench              |
+| --------------- | ------------------------------------------------------------------------------------ | ----------------------- |
+| `getbits_9_32`  | `getbits(frame, 9, 32)`, the 24-bit address field; constant arguments                | `getbits::<9, 32, 14>`  |
+| `getbits_25_56` | `getbits(frame, 25, 56)`, the widest range readsb uses (32 bits); constant arguments | `getbits::<25, 56, 14>` |
+| `getbit_33`     | `getbit(frame, 33)`; constant argument                                               | `getbit::<33, 14>`      |
+| `getbits_at`    | `getbits(frame, first, last)` with the record's runtime range                        | `getbits_at`            |
+| `getbit_at`     | `getbit(frame, first)` with the record's runtime bit                                 | `getbit_at`             |
+
+### bench_crc
+
+Magic `OBCR`. Times `modesChecksum` and `modesChecksumDiagnose`. Record size 32.
+
+| Offset | Size | Field   | Meaning                                                                           |
+| ------ | ---- | ------- | --------------------------------------------------------------------------------- |
+| 0      | 14   | frame   | a frame; the 56-bit checksum reads its first 7 bytes                              |
+| 14     | 2    | pad     |                                                                                   |
+| 16     | 4    | hit_one | u32 syndrome present in the `nfix` 1 112-bit error table                          |
+| 20     | 4    | hit_two | u32 syndrome present in the `nfix` 2 112-bit error table (a 2-bit-error syndrome) |
+| 24     | 4    | miss    | u32 non-zero syndrome present in neither table                                    |
+| 28     | 4    | pad     |                                                                                   |
+
+Validated: with `modesChecksumInit(1)` in force, every `hit_one` is found and every `miss` is not;
+with `modesChecksumInit(2)`, every `hit_two` is found and every `miss` is not. Syndromes are non-zero.
+`modesChecksumDiagnose` is always called with `bitlen` 112.
+
+The checksum functions run first; then the `nfix` 1 table is in force for the one-bit IDs; then the
+tables are rebuilt with `modesChecksumInit(2)` for the two-bit IDs.
+
+| Bench ID                | Operation (per record)                            | Rust bench                             |
+| ----------------------- | ------------------------------------------------- | -------------------------------------- |
+| `modes_checksum_56`     | `modesChecksum(frame, 56)`                        | `modes_checksum`, `MessageBits::Short` |
+| `modes_checksum_112`    | `modesChecksum(frame, 112)`                       | `modes_checksum`, `MessageBits::Long`  |
+| `diagnose_one_bit_hit`  | `modesChecksumDiagnose(hit_one, 112)` at `nfix` 1 | `diagnose`, `OneBit`, hit              |
+| `diagnose_one_bit_miss` | `modesChecksumDiagnose(miss, 112)` at `nfix` 1    | `diagnose`, `OneBit`, miss             |
+| `diagnose_two_bit_hit`  | `modesChecksumDiagnose(hit_two, 112)` at `nfix` 2 | `diagnose`, `TwoBit`, hit              |
+| `diagnose_two_bit_miss` | `modesChecksumDiagnose(miss, 112)` at `nfix` 2    | `diagnose`, `TwoBit`, miss             |
+
+### bench_icao
+
+Magic `OBIC`. Times `icaoFilterTest`, `icaoFilterAdd`, and `icaoFilterExpire`. Record size 8.
+
+| Offset | Size | Field | Meaning                                                              |
+| ------ | ---- | ----- | -------------------------------------------------------------------- |
+| 0      | 4    | addr  | u32 address; the set added to the filter is the file's `addr` values |
+| 4      | 4    | miss  | u32 address that is not in the set                                   |
+
+Validated: after adding every `addr` to a fresh filter, every `addr` tests as present and every
+`miss` as absent.
+
+The test IDs run on a filter built once (`icaoFilterInit`, then `icaoFilterAdd` of every `addr`)
+before timing. `icao_add` starts each pass with `icaoFilterInit()`, so the cost of growing the table
+from its 256-bucket start is part of the add and the init is amortised over the pass.
+
+`icao_expire` times `icaoFilterExpire` alone: a pass is 32 repetitions of an untimed fresh fill with
+every `addr` followed by one timed `icaoFilterExpire()`. A pass is therefore 32 operations, not one
+per record. The untimed fill is excluded by `bench_exclude_begin`/`bench_exclude_end` in `bench.h`,
+which subtract its duration and one calibrated clock read per pair. A freshly filled filter is always
+above the shrink threshold, so the timed call is the table clear and swap.
+
+| Bench ID         | Operation                                                                  | Rust bench                           |
+| ---------------- | -------------------------------------------------------------------------- | ------------------------------------ |
+| `icao_test_hit`  | `icaoFilterTest(addr)`, per record                                         | `IcaoFilter::test`, present          |
+| `icao_test_miss` | `icaoFilterTest(miss)`, per record                                         | `IcaoFilter::test`, absent           |
+| `icao_add`       | `icaoFilterInit()`, then `icaoFilterAdd(addr)` for every record; per `add` | `IcaoFilter::add`, into a new filter |
+| `icao_expire`    | one `icaoFilterExpire()` on a filter holding every `addr`; per call        | `IcaoFilter::expire`                 |
+
+### bench_modeac
+
+Magic `OBMA`. Times `modeAToModeC`. Record size 4. `modeACInit()` runs before timing.
+
+| Offset | Size | Field  | Meaning                                                                                                                                                                                  |
+| ------ | ---- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0      | 4    | mode_a | u32 Mode A value in readsb's hex-encoded form (one octal digit per nibble, as `indexToModeA` produces: bits 0-2, 4-6, 8-10, 12-14); bits outside those are ignored by C's `modeAToIndex` |
+
+| Bench ID           | Operation (per record) | Rust bench         |
+| ------------------ | ---------------------- | ------------------ |
+| `mode_a_to_mode_c` | `modeAToModeC(mode_a)` | `mode_a_to_mode_c` |
+
+### bench_decode
+
+Magic `OBDC`. Times `scoreModesMessage` and `decodeModesMessage`. Record size 20.
+
+| Offset | Size | Field | Meaning                                                       |
+| ------ | ---- | ----- | ------------------------------------------------------------- |
+| 0      | 14   | frame | the frame, zero-padded to 14 bytes                            |
+| 14     | 1    | len   | frame length in bytes: 7 or 14 (validated)                    |
+| 15     | 1    | seed  | 1 if `icao` is added to the ICAO filter before timing, else 0 |
+| 16     | 4    | icao  | u32 address to seed (ignored when `seed` is 0)                |
+
+Setup follows `decode_dump` (see that program for the rationale): `Modes.nfix_crc` 1, `fixDF` 1,
+`show_only` `BADDR`, readsb's defaults otherwise; `modesChecksumInit(1)`, `icaoFilterInit()`,
+`modeACInit()`, `icaoFilterAdd(BADDR)`. A pass of its own then adds every record's `icao` with `seed`
+set, before any timing, so the decoders see a populated filter. There are no Mode A/C (2-byte)
+records.
+
+A decode starts from a zeroed `struct modesMessage` into which the 14 frame bytes are copied, with
+`msgbits` set to `len * 8` (the `decode_dump` setup); the zero and the copy are part of the timed
+operation, so the Rust side builds a fresh message per record inside the timed loop as well. A decode
+may add addresses to the filter, as it does in readsb.
+
+| Bench ID               | Operation (per record)                               | Rust bench        |
+| ---------------------- | ---------------------------------------------------- | ----------------- |
+| `score_modes_message`  | `scoreModesMessage(frame, len * 8)`                  | `Decoder::score`  |
+| `decode_modes_message` | zero a message, copy the frame, `decodeModesMessage` | `Decoder::decode` |
+
+### bench_commb
+
+Magic `OBCB`. Times `decodeCommB`. Record size 16.
+
+| Offset | Size | Field          | Meaning                                                                                  |
+| ------ | ---- | -------------- | ---------------------------------------------------------------------------------------- |
+| 0      | 7    | mb             | the Comm-B payload                                                                       |
+| 7      | 1    | dr             | downlink request, 0-31 (validated)                                                       |
+| 8      | 1    | correctedbits  | bits corrected in the frame (any value; a positive one makes `decodeCommB` return early) |
+| 9      | 1    | baro_alt_valid | 0 or 1 (validated)                                                                       |
+| 10     | 1    | baro_alt_unit  | 0 feet, 1 meters (validated)                                                             |
+| 11     | 1    | pad            |                                                                                          |
+| 12     | 4    | baro_alt       | i32 DF20 altitude                                                                        |
+
+Message setup is `commb_dump`'s: a zeroed `struct modesMessage` with `msgtype` 20, `mb` in `msg[4..10]` and `MB`, then
+`DR`, `correctedbits`, `baro_alt_valid`, `baro_alt`, and `baro_alt_unit`; `msgbits` stays 0. The setup is part of
+the timed operation, as in `bench_decode`.
+
+| Bench ID        | Operation (per record)                 | Rust bench      |
+| --------------- | -------------------------------------- | --------------- |
+| `decode_comm_b` | zero and fill a message, `decodeCommB` | `decode_comm_b` |
+
+### bench_cpr
+
+Magic `OBCP`. Times `decodeCPRairborne`, `decodeCPRsurface`, and `decodeCPRrelative`. Record size 48.
+The program links `cpr.o` only.
+
+| Offset | Size | Field    | Meaning                                                |
+| ------ | ---- | -------- | ------------------------------------------------------ |
+| 0      | 8    | reflat   | f64 reference latitude (IEEE 754 binary64)             |
+| 8      | 8    | reflon   | f64 reference longitude                                |
+| 16     | 4    | even_lat | i32 even-frame CPR latitude                            |
+| 20     | 4    | even_lon | i32 even-frame CPR longitude                           |
+| 24     | 4    | odd_lat  | i32 odd-frame CPR latitude                             |
+| 28     | 4    | odd_lon  | i32 odd-frame CPR longitude                            |
+| 32     | 4    | cprlat   | i32 CPR latitude for the relative decode               |
+| 36     | 4    | cprlon   | i32 CPR longitude for the relative decode              |
+| 40     | 4    | fflag    | i32, 0 or 1 (which frame is the latest)                |
+| 44     | 4    | surface  | i32, 0 or 1 (the relative decode's `surface` argument) |
+
+Each function takes the record's fields in the C parameter order of `cpr.h`:
+
+- `decodeCPRairborne(even_lat, even_lon, odd_lat, odd_lon, fflag, &lat, &lon)`;
+- `decodeCPRsurface(reflat, reflon, even_lat, even_lon, odd_lat, odd_lon, fflag, &lat, &lon)`;
+- `decodeCPRrelative(reflat, reflon, cprlat, cprlon, fflag, surface, &lat, &lon)`.
+
+The return code and both out-parameters (as IEEE bits) are folded into the sink, so a failing decode
+costs what it costs; the generator controls the success mix.
+
+| Bench ID              | Operation (per record) | Rust bench            |
+| --------------------- | ---------------------- | --------------------- |
+| `decode_cpr_airborne` | `decodeCPRairborne`    | `decode_cpr_airborne` |
+| `decode_cpr_surface`  | `decodeCPRsurface`     | `decode_cpr_surface`  |
+| `decode_cpr_relative` | `decodeCPRrelative`    | `decode_cpr_relative` |
+
 ## Adding a program
 
 Drop a `.c` file in this directory. The Makefile compiles every `harness/*.c`, so neither it nor

@@ -887,3 +887,20 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
   Decode text up to date: sixteen members, `oxide1090-cli`'s real dependencies, and the
   in-layer DAG.
 - After the rebase the combined suite is 1,127 tests, all passing.
+
+### 03.12
+
+- `criterion = "0.8.2"` added to `[workspace.dependencies]`. It resolves offline from the
+  local cache (74 packages); no crate uses it yet.
+- `harness/bench.h` plus seven C bench programs (`bench_bits`, `bench_crc`, `bench_icao`,
+  `bench_modeac`, `bench_decode`, `bench_commb`, `bench_cpr`), built with readsb's `-O2`
+  CFLAGS. The shared contract is `<program> <input-file> <iterations>`, printing
+  `<id> <ns-per-op>`, with little-endian inputs (magic plus count plus fixed records). Record
+  formats and bench IDs are in `harness/README.md`, which 03.13 and 03.14 mirror.
+- Departures:
+  - the widest `getbits` readsb uses is `(25, 56)`, so the plan's "(33, 88)-style" field
+    became `getbits_25_56`;
+  - `icao_expire` times `icaoFilterExpire` after untimed refills, subtracted with
+    `bench_exclude_begin` / `bench_exclude_end`;
+  - message setup is part of the timed op for decode and Comm-B (the Rust benches do the same);
+  - inputs are validated up front, because readsb's asserts are live.

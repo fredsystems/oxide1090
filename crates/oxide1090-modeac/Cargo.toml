@@ -13,3 +13,10 @@ workspace = true
 
 [dependencies]
 oxide1090-conv = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+
+[[bench]]
+name = "modeac"
+harness = false

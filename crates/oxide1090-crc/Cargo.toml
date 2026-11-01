@@ -15,4 +15,9 @@ workspace = true
 oxide1090-conv = { workspace = true }
 
 [dev-dependencies]
+criterion = { workspace = true }
 oxide1090-difftest = { workspace = true }
+
+[[bench]]
+name = "crc"
+harness = false

@@ -625,6 +625,45 @@ aarch64 cfg-gated expectation.
 **Scheduling:** after Task 02 merges and `task-03/decode` is rebased onto `main`, before
 03.15.
 
+### 03.18 — Performance: `getbit_at` / `getbits_at` runtime range check
+
+Surfaced by 03.13's capture (baseline below). `getbit_at` is 28% slower than C (0.705 vs
+0.552 ns/op). The likely cause is `buffer_covers`, a `const fn` loop whose trip count
+depends on the runtime bit, so it does not fold into one comparison.
+
+**Scope:** `crates/oxide1090-bits/src/extract.rs`.
+
+**What:** give the runtime path a single-comparison bound check: precompute the bit length
+of `N` once, in a const, and compare against it, with no loop. Keep the compile-time checks
+of the const-generic forms unchanged. No `as`, no indexing, no `unsafe`, no lint exception.
+
+**Verification:** `cargo xtask ci`. Re-run `getbits` against `bench_bits` (same procedure as
+03.13): `getbit_at` and `getbits_at` at or below C, and no other `getbits` ID regressing more
+than 5% against its 03.13 number.
+
+**Stop:** if C cannot be matched without a lint exception, report the numbers.
+
+### 03.19 — Performance: `IcaoFilter::add` growth
+
+Surfaced by 03.13's capture. `icao_add` (adding 1,000 addresses to a fresh filter, growth
+included) is 18% slower than C (6.677 vs 5.639 ns/op). The likely causes are a fresh
+allocation of both tables per resize, re-adding through the full `add` path, and the
+per-call table-full check.
+
+**Scope:** `crates/oxide1090-icao-filter/src/filter.rs`.
+
+**What:** make resize reinsert through a probe-only path, without re-running the growth and
+full checks per element, and reuse allocations where C's semantics allow. Table contents and
+probe order must stay identical to C; the model test and the decode differential are the
+proof. No `unsafe`, no lint exception.
+
+**Verification:** `cargo xtask ci` (including the randomised model test and
+`tests/c_decode.rs`). Re-run `icao_filter` against `bench_icao`: `icao_add` at or below C,
+and the other ICAO IDs not regressing more than 5%. Also re-measure `diagnose_one_bit_hit`,
+which was 6% slower with overlapping ranges, and record whether it is noise.
+
+**Stop:** as 03.18.
+
 ### 03.16 — Completion bookkeeping
 
 **Scope:** this document, `Documents/MASTER_PLAN.md`.
@@ -904,3 +943,37 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
     `bench_exclude_begin` / `bench_exclude_end`;
   - message setup is part of the timed op for decode and Comm-B (the Rust benches do the same);
   - inputs are validated up front, because readsb's asserts are live.
+
+### 03.13
+
+- Criterion benches with the C bench IDs. Each bench writes its deterministic input to
+  `target/bench-inputs/` in the C format, so both sides run identical records:
+  `crates/oxide1090-bits/benches/getbits.rs`, `oxide1090-crc/benches/crc.rs`,
+  `oxide1090-icao-filter/benches/icao_filter.rs`, `oxide1090-modeac/benches/modeac.rs`.
+  The bench-table skill catalogue has rows for all four.
+- Method: pinned to one core (`taskset -c 4`, Ryzen 9 9950X), three back-to-back rounds,
+  median. Rust ns/op is criterion's median pass time divided by the records; C's is its
+  printed ns/op.
+
+| Bench ID | Rust (ns/op) | C (ns/op) | Rust/C |
+| --- | --- | --- | --- |
+| `getbits_9_32` | 0.260 | 0.298 | 0.873 |
+| `getbits_25_56` | 0.184 | 0.191 | 0.962 |
+| `getbit_33` | 0.142 | 0.210 | 0.674 |
+| `getbits_at` | 1.825 | 5.168 | 0.353 |
+| `getbit_at` | 0.705 | 0.552 | 1.277 |
+| `modes_checksum_56` | 1.517 | 2.845 | 0.533 |
+| `modes_checksum_112` | 6.301 | 9.508 | 0.663 |
+| `diagnose_one_bit_hit` | 3.505 | 3.310 | 1.059 |
+| `diagnose_one_bit_miss` | 3.451 | 3.628 | 0.951 |
+| `diagnose_two_bit_hit` | 7.046 | 20.038 | 0.352 |
+| `diagnose_two_bit_miss` | 7.005 | 21.135 | 0.331 |
+| `icao_test_hit` | 1.947 | 2.436 | 0.799 |
+| `icao_test_miss` | 2.110 | 2.478 | 0.852 |
+| `icao_add` | 6.677 | 5.639 | 1.184 |
+| `icao_expire` | 47.854 | 52.703 | 0.908 |
+| `mode_a_to_mode_c` | 0.592 | 0.789 | 0.750 |
+
+- Three IDs are slower than C: `getbit_at`, `icao_add`, and `diagnose_one_bit_hit` (the
+  last overlapping C's range). They are scheduled as performance subtasks 03.18 and 03.19;
+  library code was not changed in 03.13.

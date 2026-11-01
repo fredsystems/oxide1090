@@ -664,6 +664,28 @@ which was 6% slower with overlapping ranges, and record whether it is noise.
 
 **Stop:** as 03.18.
 
+### 03.20 — Performance: `CrcTables::diagnose` one-bit hit path
+
+Surfaced by 03.13 and confirmed in 03.19. `diagnose_one_bit_hit` is 6-11% slower than C
+(Rust 3.505 / 3.531 ns/op against C 3.188-3.310; Rust is stable, C's spread is wider). The
+miss path is faster than C. The table is small (107 long-frame entries at one-bit
+correction), and C uses `bsearch` with a comparator.
+
+**Scope:** `crates/oxide1090-crc/src/tables.rs` (and only the private lookup structure it
+owns).
+
+**What:** measure first: `binary_search_by_key` codegen against a branch-light lower-bound
+loop over the sorted syndromes, a separate contiguous `Vec<u32>` of syndromes searched apart
+from the `ErrorInfo` entries (cache density), or both. Pick the fastest that keeps
+`diagnose`'s contract identical (`NO_ERRORS` for 0, `None` when absent or `Off`). No
+`unsafe`, no indexing exception.
+
+**Verification:** `cargo xtask ci` (including `tests/c_tables.rs` and `tests/c_decode.rs`);
+the crc bench against `bench_crc` with the 03.13 method: `diagnose_one_bit_hit` at or below
+C, and no other crc ID regressing more than 5%.
+
+**Stop:** if C cannot be matched within those rules, report the numbers to the maintainer.
+
 ### 03.16 — Completion bookkeeping
 
 **Scope:** this document, `Documents/MASTER_PLAN.md`.
@@ -990,3 +1012,30 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
 | `getbit_33` | 0.142 | 0.136 | 0.202 | 0.675 |
 | `getbits_at` | 1.825 | 1.472 | 5.045 | 0.292 |
 | `getbit_at` | 0.705 | 0.520 | 0.538 | 0.967 |
+
+
+### 03.19
+
+- `IcaoFilter::add` probes and writes in one pass (a private `insert` returning `Stored` /
+  `Present` / `Full`). `resize` reinserts the old active table through a probe-only `place`,
+  with no per-element growth or full checks; that is safe because the old entries are
+  distinct and below the new threshold. Table contents were hash-checked as identical before
+  and after; probe order is unchanged.
+
+| Bench ID | 03.13 Rust | New Rust | C (re-run) | New Rust/C |
+| --- | --- | --- | --- | --- |
+| `icao_test_hit` | 1.947 | 3.012 | 2.363 | 1.274 |
+| `icao_test_miss` | 2.110 | 2.079 | 2.419 | 0.859 |
+| `icao_add` | 6.677 | 5.472 | 5.541 | 0.988 |
+| `icao_expire` | 47.854 | 46.734 | 50.130 | 0.932 |
+
+- The `icao_test_hit` change is code placement in the bench binary, not a regression:
+  - `test`, `holds` and `probe` are untouched, and the compiled hot loop is
+    instruction-for-instruction identical; the loop moved by 0x20 bytes across a cache-line
+    boundary.
+  - Restoring the original `filter.rs` and adding one print to the bench file reproduced the
+    same 1.84 -> 2.90 jump.
+  - Accepted as measurement artefact on this evidence; the decode-level bench (03.14) is the
+    meaningful check.
+- `diagnose_one_bit_hit` reproduced as 6-11% slower than C, which is real; it is scheduled
+  as 03.20.

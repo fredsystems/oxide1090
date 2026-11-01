@@ -125,15 +125,13 @@ impl IcaoFilter {
             Active::A => &mut self.table_a,
             Active::B => &mut self.table_b,
         };
-        let Some(slot) = probe(table, start, mask, addr) else {
-            error!("ICAO hash table full, this shouldn't happen");
-            return;
-        };
-        if let Some(bucket) = table.get_mut(index(slot))
-            && *bucket == EMPTY
-        {
-            self.occupied = self.occupied.saturating_add(1);
-            *bucket = addr;
+        match insert(table, start, mask, addr) {
+            Insert::Stored => self.occupied = self.occupied.saturating_add(1),
+            Insert::Present => {}
+            Insert::Full => {
+                error!("ICAO hash table full, this shouldn't happen");
+                return;
+            }
         }
 
         if self.occupied > self.buckets / 3 && self.bits < MAX_BITS {
@@ -201,13 +199,23 @@ impl IcaoFilter {
             warn!("icao_filter: changing size to {buckets}!");
         }
 
-        self.occupied = 0;
-        self.active = Active::A;
+        // C re-adds through `icaoFilterAdd`, but the old table holds distinct
+        // addresses and fewer of them than the new table's growth threshold
+        // (growth fires just past a third of the old size, a shrink under a
+        // ninth), so those adds can neither find a duplicate, fill the table,
+        // nor trigger another resize: the probe alone reproduces them.
+        let mut occupied = 0_u32;
+        let mask = buckets.wrapping_sub(1);
         for addr in old_active {
             if addr != EMPTY {
-                self.add(addr);
+                let start = addr_hash(addr, bits);
+                if place(&mut self.table_a, start, mask, addr) {
+                    occupied = occupied.saturating_add(1);
+                }
             }
         }
+        self.occupied = occupied;
+        self.active = Active::A;
     }
 }
 
@@ -244,6 +252,57 @@ fn probe(table: &[u32], start: u32, mask: u32, addr: u32) -> Option<u32> {
     }
 }
 
+/// What [`insert`] did.
+enum Insert {
+    /// An empty bucket took the address.
+    Stored,
+    /// The address was already in the table.
+    Present,
+    /// Every bucket holds another address.
+    Full,
+}
+
+/// [`probe`] and the write in one walk: stores `addr` in the first empty
+/// bucket from `start`, unless a bucket already holds it.
+fn insert(table: &mut [u32], start: u32, mask: u32, addr: u32) -> Insert {
+    let mut slot = start;
+    loop {
+        let Some(bucket) = table.get_mut(index(slot)) else {
+            return Insert::Full;
+        };
+        if *bucket == EMPTY {
+            *bucket = addr;
+            return Insert::Stored;
+        }
+        if *bucket == addr {
+            return Insert::Present;
+        }
+        slot = slot.wrapping_add(1) & mask;
+        if slot == start {
+            return Insert::Full;
+        }
+    }
+}
+
+/// Stores `addr`, known to be absent, in the first empty bucket from
+/// `start`; `false` only if there is none.
+fn place(table: &mut [u32], start: u32, mask: u32, addr: u32) -> bool {
+    let mut slot = start;
+    loop {
+        let Some(bucket) = table.get_mut(index(slot)) else {
+            return false;
+        };
+        if *bucket == EMPTY {
+            *bucket = addr;
+            return true;
+        }
+        slot = slot.wrapping_add(1) & mask;
+        if slot == start {
+            return false;
+        }
+    }
+}
+
 /// Whether the probe for `addr` ends on a bucket that equals `addr`.
 #[inline]
 fn holds(table: &[u32], start: u32, mask: u32, addr: u32) -> bool {
@@ -256,7 +315,7 @@ fn holds(table: &[u32], start: u32, mask: u32, addr: u32) -> bool {
 mod tests {
     use std::collections::HashSet;
 
-    use super::{EMPTY, IcaoFilter, MAX_BITS, MIN_BITS, Membership, probe};
+    use super::{EMPTY, IcaoFilter, Insert, MAX_BITS, MIN_BITS, Membership, insert, place, probe};
     use crate::hash::addr_hash;
 
     const PRESENT: Membership = Membership::Present;
@@ -337,6 +396,27 @@ mod tests {
         // The first empty bucket ends the walk, wrapping included.
         let table = [EMPTY, 2, 3, 4];
         assert_eq!(probe(&table, 3, 3, 9), Some(0));
+    }
+
+    #[test]
+    fn insert_stores_in_the_first_empty_bucket_and_reports_what_it_did() {
+        let mut table = [1, EMPTY, EMPTY, 4];
+        assert!(matches!(insert(&mut table, 3, 3, 9), Insert::Stored));
+        assert_eq!(table, [1, 9, EMPTY, 4]);
+        assert!(matches!(insert(&mut table, 3, 3, 9), Insert::Present));
+        assert_eq!(table, [1, 9, EMPTY, 4]);
+        let mut full = [1, 2, 3, 4];
+        assert!(matches!(insert(&mut full, 2, 3, 9), Insert::Full));
+        assert_eq!(full, [1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn place_wraps_to_the_first_empty_bucket_and_fails_on_a_full_table() {
+        let mut table = [EMPTY, 2, 3, 4];
+        assert!(place(&mut table, 2, 3, 9));
+        assert_eq!(table, [9, 2, 3, 4]);
+        assert!(!place(&mut table, 2, 3, 8));
+        assert_eq!(table, [9, 2, 3, 4]);
     }
 
     #[test]

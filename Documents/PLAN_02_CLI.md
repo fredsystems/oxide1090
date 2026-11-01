@@ -2,7 +2,8 @@
 
 ## Status
 
-`Pending merge` (branch `task-02/cli`). Depends on: 01.
+`Complete` (2026-11-01). Branch `task-02/cli`, merged into local `main` by fast-forward. Depends
+on: 01.
 
 ## Goal
 

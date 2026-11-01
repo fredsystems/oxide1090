@@ -3,6 +3,14 @@
 version = 4
 
 [[package]]
+name = "oxide1090"
+version = "0.1.0"
+dependencies = [
+ "oxide1090-cli",
+ "oxide1090-log",
+]
+
+[[package]]
 name = "oxide1090-cli"
 version = "0.1.0"
 dependencies = [

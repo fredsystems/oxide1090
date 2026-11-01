@@ -763,6 +763,27 @@ catches it.
 
 **Scheduling:** any time before 02.15; it touches no file another subtask edits.
 
+### 02.17 — Cleanup: silent time zone fallback, as glibc
+
+Surfaced in 02.11 (reviewing the binary's literal output against the reference with
+`TZ=UTC` on a host with no `/usr/share/zoneinfo`). `oxide1090-log` emits a `warn!` line
+(`oxide1090-log: local time zone unavailable, using UTC: ...`) when `oxide1090-tz` falls
+back to UTC. glibc falls back silently, so oxide1090's stderr gains a line C never prints.
+This is common in containers that set `TZ` without shipping zoneinfo. The behaviour was
+introduced by 01.9 (`52ad744`).
+
+**Scope:** `crates/oxide1090-log/src/logger.rs` (and its tests).
+
+**What:** `maybe_warn_fallback` emits at `Level::Debug` instead of `Level::Warn`, with the
+same wording, so the reason is still visible with `OXIDE1090_LOG=debug`. Update the doc
+comments and tests.
+
+**Verification:** `cargo xtask ci`; `TZ=UTC target/debug/oxide1090 --lat 5 --lon 6` shows
+no extra line (on a host without zoneinfo) and the same stderr shape as the reference;
+`OXIDE1090_LOG=debug` shows the reason.
+
+**Scheduling:** before 02.12, whose differential tests run with `TZ=UTC`.
+
 ### 02.15 — Completion bookkeeping
 
 **Scope:** this document, `Documents/MASTER_PLAN.md`.
@@ -983,3 +1004,25 @@ networked `cargo xtask ci` run is owed before the merge.
 - Differential (full `configAfterParse` stage): 4,798 vectors comparing exit status, the full
   dump, and all of stderr (after `LogTimestamps` and `VersionLine`), with 0 mismatches. Six
   deliberate breaks were each caught. Tests: 653 workspace tests.
+
+### 02.11
+
+- The `oxide1090` binary:
+  - `main` follows readsb's `main` up to `configAfterParse` (`--structs` as `argv[1]`,
+    `parse_command_line`, `--debug` letters enabling `oxide1090-log` categories,
+    `after_parse`, then the runtime-not-implemented exit 1), returning `ExitCode` after
+    flushing;
+  - `LogConsole`;
+  - `snip.rs` (`snipMode`, independent of how stdin is chunked; an unpaired trailing byte is
+    dropped, as `getchar` at EOF does).
+- Literal side-by-side output against the reference (argv0 `oxide1090`, `TZ=UTC`,
+  `LC_ALL=C`) was read: `--help`, `--usage`, `--bogus`, the `oxide1090-viewadsb` symlink's
+  `--help`, and `--snip` are byte-identical. `--version` and `-V extra` differ only in the
+  version text. `--lat 5 --lon 6` differs only in the version text and timestamp, plus one
+  extra time-zone fallback line, which became cleanup 02.17. `--structs` prints only the
+  version line, by design.
+- `readsb starting up.` goes through `info_ts!`, so `OXIDE1090_LOG=warn` suppresses it where
+  C always prints it (the logging design; noted for COMPAT_GAPS).
+- The `oxide1090-cli` paragraph in `agents.md` was stale ("no parsing yet") and was updated
+  during review.
+- Tests: 669 workspace tests.

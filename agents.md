@@ -66,6 +66,7 @@ table in the same commit.
 | `oxide1090-difftest` | Differential harness: runs a binary (argv0, deterministic `Environment`), compares runs byte-exactly (normalisers), finds oracle `Harness`. |
 | `oxide1090-cparse`   | C-locale `strtol`/`strtoul`/`strtod`/`atoi`/`atof` over `&[u8]`, matching glibc, plus the C float-to-int casts.                             |
 | `oxide1090-cli`      | readsb's option tables (`readsb`/`viewadsb` personalities) and the byte-exact `--help`/`--usage` text generated from them.                  |
+| `oxide1090`          | The `oxide1090` binary (`readsb` drop-in; `viewadsb` personality from `argv[0]`): `main` up to `configAfterParse`, `--snip`, `--structs`.   |
 
 ### Architecture, in one paragraph
 
@@ -219,8 +220,11 @@ Quick reference for what exists today:
   leaves undefined for NaN and out-of-range input, chosen by `cfg(target_arch)` (x86_64: `MIN`;
   aarch64: saturate, NaN -> 0). `tests/glibc_oracle.rs` checks every function against the C
   library through the `cparse_oracle` harness program on about 30,000 generated inputs.
-- **`oxide1090-cli`** -- readsb's command-line surface as data and two pure text generators; no
-  parsing yet (Task 02.6 onward) and no dependencies of its own (Task 02.5). `READSB_OPTIONS`
+- **`oxide1090-cli`** -- readsb's command-line parsing (`oxide1090-conv`, `oxide1090-cparse`):
+  `parse_command_line` (readsb's `parseCommandLine`: a glibc-faithful `getopt_long` engine
+  with argv permutation, the `argp.c` driver, and every option handler) and `after_parse`
+  (`configAfterParse`) produce a typed `Config` of per-subsystem sections mirroring
+  `struct _Modes`, with all messages written through an injectable `Console`. `READSB_OPTIONS`
   (136 rows, 129 named) and `VIEWADSB_OPTIONS` (19 rows, 16 named) transcribe `help.h` for the
   default build (no `ENABLE_*` SDR blocks); an `OptionRow` is `{ name, key: OptionKey, arg,
   flags: RowFlags, doc }`, where a row with no name is a header or doc line.
@@ -231,6 +235,16 @@ Quick reference for what exists today:
   `basename` is `cleanarg`, and `VERSION_STRING` is `readsb version: <crate version> oxide1090`.
   `tests/help_usage.rs` compares both renderers with the C reference's `--help`/`--usage` under
   ten `argv[0]` values.
+- **`oxide1090`** -- the binary (`[[bin]] name = "oxide1090"`; `viewadsb` behaviour is chosen from
+  `argv[0]` by `oxide1090-cli`, and `oxide1090-viewadsb` is the symlink name). It depends on
+  `oxide1090-cli` and `oxide1090-log` only. `main` is readsb's `main` up to the end of
+  `configAfterParse`: `--structs` as `argv[1]` prints `VERSION_STRING` to stderr and exits 0;
+  otherwise `parse_command_line` (with `HostLimits::detect()` and `LogConsole`, which routes the
+  parser's output to `oxide1090-log`'s `out`/`err` channels and `info_ts!`), then one
+  `oxide1090-log` category per `--debug` letter that was given, then `after_parse`. Where C would
+  call `modesInit`, it logs `runtime not yet implemented; exiting` and exits 1 (a recorded gap
+  until Tasks 04 and 05). `--snip <level>` runs `snipMode` over stdin/stdout. `argv` is taken as
+  raw bytes; `main` returns an `ExitCode` (no `process::exit`) after flushing both channels.
 
 ---
 

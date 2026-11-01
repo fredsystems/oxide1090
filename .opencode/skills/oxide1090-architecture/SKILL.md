@@ -18,7 +18,7 @@ omission to guess at.
 
 ## What exists today
 
-Seven workspace members exist. Everything in the layer tables below that is not
+Eight workspace members exist. Everything in the layer tables below that is not
 listed here is the **intended** shape from `Documents/MASTER_PLAN.md` and the
 `PLAN_NN_*.md` stubs, not current code.
 
@@ -36,6 +36,8 @@ listed here is the **intended** shape from `Documents/MASTER_PLAN.md` and the
   `viewadsb` personality, and byte-exact `--help` / `--usage` rendering. It is
   meant to depend on `oxide1090-conv`, `oxide1090-log`, and `oxide1090-cparse`
   once the parser lands (02.6 onward); as of 02.5 it declares no dependency.
+- `oxide1090` (Task 02.11) -- the binary crate: `main` up to `configAfterParse`,
+  `--snip`, and `--structs`. It depends on `oxide1090-cli` and `oxide1090-log`.
 
 ## The layers
 
@@ -143,9 +145,13 @@ re-encoding: Task 07's `sbs_out` variants live in `oxide1090-proto-sbs`, its
 
 ### The binary
 
-The `oxide1090` binary crate assembles every layer into the `oxide1090` binary, dispatching
-`viewadsb` behaviour from `argv[0]` (Task 02). It is the only crate allowed
-to depend on the full graph; no library crate may depend on the binary crate.
+The `oxide1090` binary crate (`crates/oxide1090`, Task 02.11) assembles every layer into the
+`oxide1090` binary, dispatching `viewadsb` behaviour from `argv[0]` (through
+`oxide1090-cli`'s `Personality`). It is the only crate allowed to depend on the full graph; no
+library crate may depend on the binary crate. Today it wires only `oxide1090-cli` and
+`oxide1090-log`: `main` returns an `ExitCode` after flushing the `oxide1090-log` channels, its
+`LogConsole` is the production `oxide1090_cli::Console`, and where C would start the runtime it
+logs `runtime not yet implemented; exiting` and exits 1. Each later task wires its layer in here.
 
 ## Thread model
 

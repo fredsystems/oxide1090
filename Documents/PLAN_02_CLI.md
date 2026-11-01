@@ -933,3 +933,34 @@ networked `cargo xtask ci` run is owed before the merge.
   The tests emulate this today.
 - Differential (`HARNESS_STAGE=parse`): 2,988 vectors, 0 mismatches. Two deliberate breaks
   were each caught. Tests: 491 workspace tests.
+
+### 02.9
+
+- All 50 Network-group rows: `net.rs` (48), `connector.rs` (`make_net_connector`, with the
+  slot rules, floating tokens, the double-`address` typo, port 65536 accepted, and the
+  narrower protocol error list verbatim) and `uuid.rs` (`--uuid`, `--uuid-file`).
+- `device.rs`: `--device-type`, the order and mismatch errors, 8 Beast options and 3 ifile
+  options (both `beast-serial` rows identical). Plan correction: the option is
+  `--beast-mlat-off`, not `--beast-mlat-timestamp-off`.
+- The viewadsb default connector: the Vec starts empty, and `after_parse` (02.10) pushes the
+  default when it is still empty. This is equivalent to C's stash in slot 0 with count 0.
+- Float-to-int and narrowing sites for COMPAT_GAPS (02.14), all readsb.c unless noted:
+  - `(int64_t)(1000*atof)` stored into int32 at `--net-heartbeat` (1971), `--net-ro-interval`
+    (1977), `--net-ro-interval-beast-reduce` (1980), and `--net-beast-reduce-interval`
+    (2048; the 15000 cap sees the narrowed value);
+  - `(int64_t)` casts at `--net-json-port-interval` (2070), `--api-shutdown-delay` (2085),
+    `--net-vrs-interval` (2105), and `--net-connector-delay` (2163);
+  - float narrowing at `--net-beast-reduce-filter-alt` (2038) and
+    `--net-beast-reduce-filter-dist` (2041, a single-precision multiply);
+  - `atoi*1024` signed overflow at `--sdr-buffer-size` (2117);
+  - `(int)strtoll` at `--beast-baudrate` (`sdr_beast.c:110`);
+  - `atoi` truncation at `--net-ro-size` (1974), `--net-buffer` (2108), and
+    `--decode-threads` (2132).
+- `tests/support/parse_diff.rs`: the `--uuid-file` errors have no trailing newline, so C
+  glues `invoked by:` onto the same line; the splitter handles it.
+- Orchestrator fixes made while reviewing:
+  - readsb's `ERRROR` spelling allowed in `typos.toml` and `.dictionary.txt`;
+  - the stale 02.8 test asserting that Network options are unhandled removed;
+  - a neighbouring test message corrected.
+- Differential: 4,645 vectors, 0 mismatches; two deliberate breaks were each caught.
+  Tests: 567 workspace tests.

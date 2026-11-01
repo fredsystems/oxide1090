@@ -4,3 +4,4 @@ inteval
 continously
 evey
 wirth
+errror

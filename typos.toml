@@ -34,3 +34,4 @@ flate = "flate" # DEFLATE / the `flate2` crate
 inteval = "inteval"
 continously = "continously"
 evey = "evey"
+ERRROR = "ERRROR" # readsb's --uuid-file messages, reproduced verbatim

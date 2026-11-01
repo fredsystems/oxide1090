@@ -118,15 +118,33 @@ fn parse_environment() -> Environment {
     Environment::Exact(pairs)
 }
 
-/// The byte offset where the line `invoked by: ` starts, at the start of a line.
+/// The byte offset of `invoked by: ` in a successful run's stderr.
+///
+/// The text ends with three lines: `invoked by: <argv>`, the `starting up.` line, and the version
+/// line. The marker is looked for in the third from last. Normally that line starts with it, but a
+/// message printed without a trailing newline (the `--uuid-file` errors) stays on the same line, so
+/// the marker may follow it.
 fn invoked_by_start(stderr: &[u8]) -> Option<usize> {
     let marker: &[u8] = b"invoked by: ";
-    (0..stderr.len()).find(|&index| {
-        (index == 0 || stderr.get(index - 1) == Some(&b'\n'))
-            && stderr
-                .get(index..)
+    let ends: Vec<usize> = stderr
+        .iter()
+        .enumerate()
+        .filter(|(_, byte)| **byte == b'\n')
+        .map(|(index, _)| index)
+        .collect();
+    let invoked_end = *ends.get(ends.len().checked_sub(3)?)?;
+    let line_start = ends
+        .len()
+        .checked_sub(4)
+        .and_then(|index| ends.get(index))
+        .map_or(0, |end| end + 1);
+    let line = stderr.get(line_start..invoked_end)?;
+    (0..line.len())
+        .find(|&index| {
+            line.get(index..)
                 .is_some_and(|tail| tail.starts_with(marker))
-    })
+        })
+        .map(|index| line_start + index)
 }
 
 /// The `argv` as `print_commandline` writes it after `invoked by: `.
@@ -275,10 +293,21 @@ mod tests {
     use super::{invoked_by_start, split_failure};
 
     #[test]
-    fn invoked_by_is_found_at_a_line_start_only() {
-        assert_eq!(invoked_by_start(b"x\ninvoked by: a\n"), Some(2));
-        assert_eq!(invoked_by_start(b"invoked by: a\n"), Some(0));
-        assert_eq!(invoked_by_start(b"not invoked by: a\n"), None);
+    fn invoked_by_is_found_in_the_third_line_from_the_end() {
+        let tail = b"invoked by: a\nstarting up.\nversion\n";
+        assert_eq!(invoked_by_start(&[&b"x\n"[..], tail].concat()), Some(2));
+        assert_eq!(invoked_by_start(tail), Some(0));
+        assert_eq!(invoked_by_start(b"invoked by: a\nversion\n"), None);
+        assert_eq!(
+            invoked_by_start(b"invoked by: early\ninvoked by: a\nstarting up.\nversion\n"),
+            Some(18)
+        );
+    }
+
+    #[test]
+    fn a_message_without_a_newline_may_precede_the_marker() {
+        let stderr = b"ERRROR: x! (y)invoked by: a\nstarting up.\nversion\n";
+        assert_eq!(invoked_by_start(stderr), Some(14));
     }
 
     #[test]

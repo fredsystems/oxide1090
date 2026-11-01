@@ -65,10 +65,12 @@
 //! - `general`: every row of the `General options` group that `parse_opt` handles itself, in
 //!   families (switches, settings, filters and focus, output files);
 //! - `debug`: the `--debug` letter grammar;
-//! - `devel`: the `--devel` keyword grammar.
-//!
-//! Options that belong to the `Network options` group, and the device-type options that go through
-//! `sdrHandleOption`, are not handled yet; see [`net_or_device_not_yet_ported`].
+//! - `devel`: the `--devel` keyword grammar;
+//! - `net`: the `Network options` rows that are plain settings (ports, flags, numbers);
+//! - `connector`: `--net-connector` (`make_net_connector`);
+//! - `uuid`: `--uuid` and `--uuid-file`;
+//! - `device`: `--device-type` and the options that go through `sdrHandleOption` (Beast, GNS HULC,
+//!   `ifile`).
 //!
 //! A handler writes what C writes with `fprintf(stderr, ...)` to the [`Console`], at the same point in
 //! the sequence, and reports the two ways `parse_opt` can end the run itself as
@@ -84,10 +86,14 @@
 //! from `oxide1090-cparse`, which gives the result of the reference build on the current target.
 
 mod c_conversions;
+mod connector;
 mod debug;
 mod devel;
+mod device;
 mod general;
+mod net;
 mod tokenize;
+mod uuid;
 
 /// readsb's `SECONDS`, `MINUTES`, and `HOURS` (`util.h:38-40`) as the `double` C converts them to when it
 /// multiplies a parsed number by one.
@@ -122,21 +128,17 @@ pub fn parse_opt(
     match key {
         OptionKey::Debug => debug::parse_debug(arg, config, console),
         OptionKey::Devel => devel::parse_devel(arg, config, console),
+        OptionKey::NetConnector => connector::parse(arg, config, console),
+        OptionKey::Uuid | OptionKey::UuidFile => {
+            if uuid::parse(key, arg, config, console) {
+                HandlerResult::Continue
+            } else {
+                HandlerResult::Unknown
+            }
+        }
         _ => general::parse(key, arg, config, getopt, console)
-            .unwrap_or_else(|| net_or_device_not_yet_ported(key, arg, config, console)),
+            .or_else(|| net::parse(key, arg, config).then_some(HandlerResult::Continue))
+            .or_else(|| device::parse(key, arg, config, console))
+            .unwrap_or(HandlerResult::Unknown),
     }
-}
-
-/// The options Task 02.9 ports: every row of the `Network options` group, `--device-type`
-/// (`sdrHandleOption`), the Beast options, and the `ifile` options.
-///
-/// Until 02.9 lands they are not handled: the option is reported as not accepted
-/// ([`HandlerResult::Unknown`]) and leaves `config` and `console` untouched.
-fn net_or_device_not_yet_ported(
-    _key: OptionKey,
-    _arg: &[u8],
-    _config: &mut Config,
-    _console: &mut dyn Console,
-) -> HandlerResult {
-    HandlerResult::Unknown
 }

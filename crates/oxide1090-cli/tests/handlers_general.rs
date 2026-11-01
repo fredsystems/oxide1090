@@ -102,29 +102,15 @@ fn every_general_group_key_is_handled_except_device_type() {
     for key in keys {
         let result = handle(key, "100");
         if key == OptionKey::DeviceType {
-            assert_eq!(result, HandlerResult::Unknown, "{key:?} is 02.9's");
+            assert_eq!(
+                result,
+                HandlerResult::Unknown,
+                "{key:?}: \"100\" is not a device type"
+            );
         } else {
             assert_ne!(result, HandlerResult::Unknown, "{key:?}");
         }
     }
-}
-
-#[test]
-fn network_and_device_options_are_not_handled_yet() {
-    for key in [
-        OptionKey::Net,
-        OptionKey::NetConnector,
-        OptionKey::Uuid,
-        OptionKey::IfileName,
-        OptionKey::BeastSerial,
-        OptionKey::SdrBufSize,
-    ] {
-        assert_eq!(handle(key, "x"), HandlerResult::Unknown, "{key:?}");
-    }
-    let run = parse(&["--net"]);
-    assert_eq!(run.outcome, ArgpOutcome::Failed);
-    assert_eq!(stderr(&run), "");
-    assert_eq!(run.config, defaults());
 }
 
 // ---------------------------------------------------------------------------------------------

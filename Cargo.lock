@@ -28,6 +28,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxide1090-commb"
+version = "0.1.0"
+dependencies = [
+ "oxide1090-bits",
+ "oxide1090-conv",
+ "oxide1090-difftest",
+ "oxide1090-log",
+ "oxide1090-modes-message",
+]
+
+[[package]]
 name = "oxide1090-conv"
 version = "0.1.0"
 

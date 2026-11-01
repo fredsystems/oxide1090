@@ -91,6 +91,7 @@ table in the same commit.
 | `oxide1090-crc`           | Mode S CRC: byte-table checksum, eager 1-/2-bit syndrome tables, `diagnose`, and bit-error repair.                                          |
 | `oxide1090-icao-filter`   | Two-generation ICAO address hash filter (`add`/`test`/`expire`), table-for-table with readsb's `icao_filter.c`.                             |
 | `oxide1090-modeac`        | Mode A/C: const Mode A to Mode C altitude tables (`mode_a_to_mode_c`/`mode_c_to_mode_a`), Mode A index packing, squawk conversion.          |
+| `oxide1090-commb`         | Comm-B BDS inference and decoding: `decode_comm_b` scores nine candidate registers and stores the winner; port of `comm_b.c`.               |
 | `oxide1090-modes-message` | The decoded `ModesMessage` (readsb `struct modesMessage`), its C enums with `as_c`, `NavModes`, and `AIS_CHARSET`.                          |
 
 ### Architecture, in one paragraph
@@ -302,6 +303,20 @@ Quick reference for what exists today:
   anything outside -12..=1267. 1280 Mode A codes are valid. Also `mode_a_to_index` /
   `index_to_mode_a`, `squawk_hex_to_dec` / `squawk_dec_to_hex`. No `decodeModeAMessage` (that is
   Task 03.9).
+- **`oxide1090-commb`** -- depends on `oxide1090-bits`, `oxide1090-conv`, `oxide1090-log`, and
+  `oxide1090-modes-message`: the port of readsb's `comm_b.c` except `checkAcasRaValid` (Task 06).
+  `decode_comm_b(&mut ModesMessage) -> CommBFormat` is `decodeCommB`: it returns early (format
+  `Unknown`) for `dr != 0` or `correctedbits > 0`, scores the nine candidates in C's order (empty
+  response, BDS 1,0, 2,0, 3,0, 1,7, 4,0, 5,0, 6,0, 4,4) without storing, makes a tie at the top
+  score `Ambiguous` (C has no tie-break, so BDS 5,0 and 6,0 can both reach 56), and re-runs a sole
+  winner to store its fields. `candidate_scores(&ModesMessage) -> [i32; 9]` exposes the nine
+  scores for the differential test. One module per register (`bds10` .. `bds60`, `empty`), each
+  `fn(&mut ModesMessage, Store) -> i32` with a private `Store { Yes, No }` enum. Floats match C
+  type for type (`float` is `f32`, `double` is `f64`, same narrowing points), with `tan`, `pow`,
+  and `exp` from std (glibc libm); BDS 6,0 reads the DF20 altitude (`baro_alt*`) for its IAS/Mach
+  check. The rejected-callsign line of `--debug=c` goes through `debug_cat!(Category::Callsign,
+  ..)`. The `callsign[9..15]` bytes C leaves uninitialised are zero. Checked against C's
+  `commb_dump` over 260,000 cases (`tests/c_commb.rs`).
 - **`oxide1090-modes-message`** -- no dependencies: the decoded-message vocabulary of the decode
   layer, from `readsb.h` and `ais_charset.c`. `ModesMessage` has one public field per leaf of
   `struct modesMessage` (188, C order, C member names in `snake_case`, C-exact types; the three
@@ -311,7 +326,10 @@ Quick reference for what exists today:
   `AltitudeUnit`, `AirGround`, `SilType`, `CprType`, `HeadingType`, `CommBFormat`, `Emergency`,
   `NavAltitudeSource`, `TrackAngle`, and `DecodeResult` for `decodeModesMessage`'s 0/-1/-2) keep
   their C discriminants and expose `as_c()`; `NavModes(u8)` is the flag set. `int8_t` members
-  stay `i8`; C `bool`s and one-bit bitfields are `bool`. Data only: no decode logic.
+  stay `i8`; C `bool`s and one-bit bitfields are `bool`. Data only: no decode logic. The off-by-default
+  `c-dump` feature (dev-dependencies only) adds `c_dump::render_fields`, which prints a message as
+  the C harnesses' field dump (with a glibc-exact `%a` formatter, `format_hex_float`), for
+  differential tests.
 
 ---
 

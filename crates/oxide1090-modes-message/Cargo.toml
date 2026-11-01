@@ -8,5 +8,10 @@ repository.workspace = true
 publish.workspace = true
 description = "The decoded Mode S message (readsb's struct modesMessage), its C enums, and the AIS charset"
 
+[features]
+# Renders a message as the C harnesses' field dump (`c_dump`). Off by default;
+# enabled through dev-dependencies by the differential tests.
+c-dump = []
+
 [lints]
 workspace = true

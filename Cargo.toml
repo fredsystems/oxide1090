@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/oxide1090", "crates/oxide1090-bits", "crates/oxide1090-cli", "crates/oxide1090-conv", "crates/oxide1090-cparse", "crates/oxide1090-crc", "crates/oxide1090-difftest", "crates/oxide1090-icao-filter", "crates/oxide1090-log", "crates/oxide1090-modeac", "crates/oxide1090-modes-message", "crates/oxide1090-tz", "xtask"]
+members = ["crates/oxide1090", "crates/oxide1090-bits", "crates/oxide1090-cli", "crates/oxide1090-commb", "crates/oxide1090-conv", "crates/oxide1090-cparse", "crates/oxide1090-crc", "crates/oxide1090-difftest", "crates/oxide1090-icao-filter", "crates/oxide1090-log", "crates/oxide1090-modeac", "crates/oxide1090-modes-message", "crates/oxide1090-tz", "xtask"]
 
 [workspace.package]
 version = "0.1.0"
@@ -16,6 +16,7 @@ publish = false
 [workspace.dependencies]
 oxide1090-bits = { path = "crates/oxide1090-bits" }
 oxide1090-cli = { path = "crates/oxide1090-cli" }
+oxide1090-commb = { path = "crates/oxide1090-commb" }
 oxide1090-conv = { path = "crates/oxide1090-conv" }
 oxide1090-cparse = { path = "crates/oxide1090-cparse" }
 oxide1090-crc = { path = "crates/oxide1090-crc" }

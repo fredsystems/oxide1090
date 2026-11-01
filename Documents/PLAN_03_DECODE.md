@@ -726,3 +726,21 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
 - `nd` (the snake_case `ND` field) allowed in `typos.toml`.
 - Tests: discriminants pinned to `readsb.h` lines; every leaf read at its C-exact type and
   its name checked against `harness/decode_dump.c`; workspace 354.
+
+### 03.7
+
+- `oxide1090-commb`: `decode_comm_b` (DR/correctedbits gate, nine scored candidates in C
+  order, a top tie is `Ambiguous`, the winner re-run with `Store::Yes`) and
+  `candidate_scores`. There is one module per register. The rejected-callsign line goes
+  through `debug_cat!(Category::Callsign, ...)` with C's wording.
+- `oxide1090-modes-message` gained the off-by-default `c-dump` feature:
+  `c_dump::render_fields` (`decode_dump`'s field block) and a glibc-exact `%a` formatter,
+  enabled only through dev-dependencies. 03.11 reuses it.
+- Float fidelity: C's mixed precision is reproduced (for example `track_rate -= 16` in f32,
+  `roll -= 90.0` in f64 then narrowed). Three scoped `#[expect(clippy::suboptimal_flops)]`,
+  because `mul_add` would change results. Else-arms that C's early validity gate makes
+  unreachable are omitted and commented.
+- Differential (`tests/c_commb.rs`): 260,000 cases (200,000 random, 60,000 structured, every
+  format reached), 0 mismatches. An f32-for-f64 change produced 1,480 mismatches before it
+  was reverted.
+- Tests: workspace 435.

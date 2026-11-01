@@ -50,6 +50,9 @@
 
 mod c_enum;
 
+#[cfg(feature = "c-dump")]
+pub mod c_dump;
+
 mod accuracy;
 mod ais;
 mod altitude;

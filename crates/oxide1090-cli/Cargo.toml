@@ -1,0 +1,15 @@
+[package]
+name = "oxide1090-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "readsb's command-line option tables, personalities, and byte-exact --help / --usage rendering, for oxide1090"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+oxide1090-difftest = { workspace = true }

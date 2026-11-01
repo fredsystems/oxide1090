@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "oxide1090-cli"
+version = "0.1.0"
+dependencies = [
+ "oxide1090-difftest",
+]
+
+[[package]]
 name = "oxide1090-conv"
 version = "0.1.0"
 

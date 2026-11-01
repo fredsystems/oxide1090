@@ -30,3 +30,7 @@ Wirth = "Wirth" # Matthias Wirth, readsb's upstream author (LICENSE notice)
 # Match Inside a Word - Case Insensitive
 [default.extend-words]
 flate = "flate" # DEFLATE / the `flate2` crate
+# Misspellings in readsb's own --help text (help.h), reproduced byte-for-byte.
+inteval = "inteval"
+continously = "continously"
+evey = "evey"

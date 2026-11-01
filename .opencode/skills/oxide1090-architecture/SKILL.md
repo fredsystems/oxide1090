@@ -18,7 +18,7 @@ omission to guess at.
 
 ## What exists today
 
-Six workspace members exist. Everything in the layer tables below that is not
+Seven workspace members exist. Everything in the layer tables below that is not
 listed here is the **intended** shape from `Documents/MASTER_PLAN.md` and the
 `PLAN_NN_*.md` stubs, not current code.
 
@@ -32,6 +32,10 @@ listed here is the **intended** shape from `Documents/MASTER_PLAN.md` and the
   differential test harness.
 - `oxide1090-cparse` (Task 02.3) -- glibc-exact C-locale `strtol` / `strtoul` /
   `strtod` / `atoi` / `atof` and the C float-to-int casts.
+- `oxide1090-cli` (Task 02.5, grown through Task 02) -- readsb's option tables, the
+  `viewadsb` personality, and byte-exact `--help` / `--usage` rendering. It is
+  meant to depend on `oxide1090-conv`, `oxide1090-log`, and `oxide1090-cparse`
+  once the parser lands (02.6 onward); as of 02.5 it declares no dependency.
 
 ## The layers
 
@@ -109,9 +113,11 @@ sockets of their own:
   encode/decode only. **Protocol codec crates do no I/O.** `oxide1090-net`
   owns every socket, listener, client, writer, and connector; a codec crate
   that opens a socket or spawns a thread has crossed a layer boundary.
-- `oxide1090-cli` -- the hand-written option parser and typed `Config`
-  (Task 02). It depends on foundations only; nothing above it may bypass it
-  by re-parsing arguments.
+- `oxide1090-cli` -- the option tables, personalities, and `--help` /
+  `--usage` rendering (Task 02.5, exists), then the hand-written option parser
+  and typed `Config` (Task 02.6 onward). It depends on foundations only
+  (`oxide1090-conv`, `oxide1090-log`, `oxide1090-cparse`); nothing above it
+  may bypass it by re-parsing arguments.
 
 ### Reactor / net / track (Tasks 05, 06)
 

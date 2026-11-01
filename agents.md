@@ -65,6 +65,7 @@ table in the same commit.
 | `oxide1090-log`      | The workspace's only output path: leveled, category-gated stderr diagnostics plus a byte-exact stdout channel.                              |
 | `oxide1090-difftest` | Differential harness: runs a binary (argv0, deterministic `Environment`), compares runs byte-exactly (normalisers), finds oracle `Harness`. |
 | `oxide1090-cparse`   | C-locale `strtol`/`strtoul`/`strtod`/`atoi`/`atof` over `&[u8]`, matching glibc, plus the C float-to-int casts.                             |
+| `oxide1090-cli`      | readsb's option tables (`readsb`/`viewadsb` personalities) and the byte-exact `--help`/`--usage` text generated from them.                  |
 
 ### Architecture, in one paragraph
 
@@ -218,6 +219,18 @@ Quick reference for what exists today:
   leaves undefined for NaN and out-of-range input, chosen by `cfg(target_arch)` (x86_64: `MIN`;
   aarch64: saturate, NaN -> 0). `tests/glibc_oracle.rs` checks every function against the C
   library through the `cparse_oracle` harness program on about 30,000 generated inputs.
+- **`oxide1090-cli`** -- readsb's command-line surface as data and two pure text generators; no
+  parsing yet (Task 02.6 onward) and no dependencies of its own (Task 02.5). `READSB_OPTIONS`
+  (136 rows, 129 named) and `VIEWADSB_OPTIONS` (19 rows, 16 named) transcribe `help.h` for the
+  default build (no `ENABLE_*` SDR blocks); an `OptionRow` is `{ name, key: OptionKey, arg,
+  flags: RowFlags, doc }`, where a row with no name is a header or doc line.
+  `Personality::from_argv0` selects the table (`strstr(argv[0], "viewadsb")` over raw bytes) and
+  supplies `prog_doc()` (the `Build options:` line is target-dependent) and
+  `starting_up_name()`. `render_help(personality, basename)` and `render_usage(...)` reproduce
+  `argp_help` and `argp_usage` byte for byte, with `argp_maxlen` giving the shared column width;
+  `basename` is `cleanarg`, and `VERSION_STRING` is `readsb version: <crate version> oxide1090`.
+  `tests/help_usage.rs` compares both renderers with the C reference's `--help`/`--usage` under
+  ten `argv[0]` values.
 
 ---
 

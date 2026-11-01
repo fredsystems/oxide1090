@@ -822,3 +822,24 @@ networked `cargo xtask ci` run is owed before the merge.
   stability. An ordering test shares one recorder between an `ErrChannel` and a `Logger`
   and checks program order.
 - `cargo xtask bogus` / `help` output unchanged. Tests: 309 workspace tests.
+
+### 02.5
+
+- `oxide1090-cli` created with:
+  - `OptionKey` (128 variants);
+  - `READSB_OPTIONS` (136 rows, 129 named, 128 distinct names) and `VIEWADSB_OPTIONS` (19
+    rows, 16 named), generated from `help.h` with the `ENABLE_*` blocks removed;
+  - `Personality`, with a per-target `prog_doc`;
+  - `VERSION_STRING` (`readsb version: 0.1.0 oxide1090`), `basename`, `render_help`,
+    `render_usage`, and the helper `argp_maxlen`.
+- `tests/help_usage.rs`: `--help` and `--usage` byte-identical to the C reference for ten
+  argv0 values (`readsb`, `oxide1090`, `/usr/bin/viewadsb`, `/usr/bin/oxide1090-viewadsb`,
+  `xviewadsby`, `/home/viewadsb/bin/readsb`, `VIEWADSB`, `viewads`, `a/b/`, empty). A
+  one-character table change was shown to fail it.
+- Plan correction: the x86_64 readsb `prog_doc` is 50 bytes (the plan said 47; the text was
+  right).
+- readsb's own help-text misspellings (`inteval`, `continously`, `evey`) are allowed in
+  `typos.toml` rather than escaped in the source.
+- The crate declares no dependencies yet (machete); `conv`, `log`, and `cparse` arrive with
+  the parser.
+- Tests: 351 workspace tests.

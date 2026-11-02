@@ -327,7 +327,8 @@ Quick reference for what exists today:
   `config_mut` changes it in place. `DecodeStats` carries `cpr_filtered`, written only by the
   airborne position decoder. `src/es/**` ports `decodeExtendedSquitter` (DF18 CF, `setIMF`) and
   every ES sub-decoder; `decode_mode_a_message` is `decodeModeAMessage`. `tests/c_decode.rs`
-  compares about 1.6 million frames against `decode_dump` byte for byte.
+  compares about 1.8 million frames, including a live Beast capture, against `decode_dump`
+  byte for byte.
 - **`oxide1090-cpr`** -- depends on `oxide1090-conv` and `oxide1090-cparse`: the port of readsb's
   `cpr.c`. `decode_cpr_airborne(even_lat, even_lon, odd_lat, odd_lon, latest: CprParity)` and
   `decode_cpr_surface(reflat, reflon, ..)` are the global decodes of an even/odd pair;

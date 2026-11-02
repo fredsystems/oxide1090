@@ -1241,3 +1241,14 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
 - Against C on identical input: full decode 0.95x, scoring 0.84x, Comm-B 0.85x, CRC and
   bits faster. CPR airborne 0.94x and surface 0.99x; relative 1.03x (GAP-017).
 - Owed: the first aarch64 run (the CPR and cast expectations).
+
+### Follow-up: live Beast capture (2026-11-02)
+
+- The maintainer's capture (600,000 bytes; 30,751 frames from a live readsb Beast output,
+  including readsb's all-zero Mode A/C heartbeats) is committed as
+  `crates/oxide1090-modes/tests/fixtures/capture.beast` and marked binary in
+  `.gitattributes`.
+- `tests/c_decode.rs` replays it under six configurations (`nfix` 0/1/2, `decode_all`,
+  `fixdf` off, `remote`, and `verbatim` / `ingest` / `garbage`): 184,506 frames, 0
+  mismatches. The suite is now 194 sequences and 1,796,707 frames.
+- `COMPAT_COVERAGE.md` counts and `agents.md` were updated to match.

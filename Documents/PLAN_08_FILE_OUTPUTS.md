@@ -11,7 +11,11 @@ Port every file written under `--write-json` and `--write-globe-history`, byte-i
 `stats.prom` / `--write-prom`, `outline.json`, `clients.json`, `receivers.json`,
 `aircraft.binCraft` (+ `.zst`, `.gz`), `history_N.json`, globe index files
 (`globe_XXXX.json`, `.binCraft`, `globeMil_*`), traces (`trace_recent_*`, `trace_full_*`,
-permanent history), `rangeDirs.gz`.
+permanent history).
+
+`rangeDirs.gz` is not this task's: Task 09 owns the file (C reads and writes it in the state
+directory alongside the internal state and loads it at startup), and Task 06 owns updating
+the range data as positions arrive. Task 08 reads that data to render `outline.json`.
 
 ## Durable Decisions
 

@@ -140,6 +140,14 @@ note), and the status.
 - **Evidence:** Note, no test. The `geomag` row of `COMPAT_COVERAGE.md` is `Not started`.
 - **Status:** Open
 
+### GAP-017 — `decode_cpr_relative` is slightly slower than C on baseline x86-64
+
+- **Behaviour:** Output is identical. On the baseline x86-64 target, oxide1090's relative CPR decode takes 1.03-1.05x C's time (20.8 against 20.3 ns/op on identical input). The airborne and surface decodes, and full-frame decode, are faster than C.
+- **Why:** Without SSE4.1, the remaining `floor`/remainder work still costs more than GCC's inlined sequences. A `-C target-cpu=native` build is below C. Accepted by the maintainer on 2026-11-02; raising the target baseline is not done.
+- **Owning task:** none scheduled (revisit if the x86-64 baseline changes, or in a later performance pass)
+- **Evidence:** `decode_cpr_relative` in `crates/oxide1090-cpr/benches/cpr.rs` against `harness/bench_cpr`; numbers in `PLAN_03_DECODE.md` (03.22).
+- **Status:** Open
+
 ## Reproduced C undefined behaviour
 
 These are the places where oxide1090 reproduces behaviour the C reference leaves undefined, or

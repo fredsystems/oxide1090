@@ -2,7 +2,7 @@
 
 ## Status
 
-`In progress` (branch `task-03/decode`). Depends on: 01, 02 (02.1 and 02.2 only; see Execution Model).
+`Pending merge` (branch `task-03/decode`). Depends on: 01, 02 (02.1 and 02.2 only; see Execution Model).
 
 ## Goal
 
@@ -1216,3 +1216,27 @@ the advisory database; each subtask runs the full sequence with `cargo deny --lo
   - GAP-016: `geomag`.
   - Three UB rows: `mode_ac.c:91`, and `cpr.c:345` / `cpr.c:362` (relative decode). The
     global CPR casts cannot leave the `int` range, so they are not UB rows.
+
+### Maintainer decisions and close-out (2026-11-02)
+
+- The `decode_cpr_relative` gap (1.03-1.05x C) is accepted and recorded as GAP-017.
+- The maintainer's Beast capture (`crates/oxide1090-modes/tests/fixtures/capture.beast`,
+  at most 600 KB) arrives later; the `c_decode` code path for it already exists. It is
+  carried as an open follow-up, to be added with Task 04's corpus work or as a small
+  standalone change.
+- A networked `cargo xtask ci` ran green on the branch tip (2026-11-02): advisories ok, bans
+  ok, licences ok, sources ok, and 1,152 tests. The earlier "no network" runs were a
+  temporary loss of network access, not caused by `direnv`.
+
+### Workspace state at the end of Task 03
+
+- New crates: `oxide1090-bits`, `oxide1090-crc`, `oxide1090-icao-filter`, `oxide1090-modeac`,
+  `oxide1090-modes-message`, `oxide1090-commb`, `oxide1090-modes`, `oxide1090-cpr`.
+  New harness programs: `decode_dump`, `crc_dump`, `cpr_sweep`, `commb_dump`, and seven
+  `bench_*`.
+- 1,152 tests (nextest) plus doc tests.
+- Differential evidence, all with 0 mismatches: 1,612,201 decoded frames; 260,000 Comm-B
+  cases; 1,000,000 CPR inputs; byte-identical CRC tables; both Mode A/C tables.
+- Against C on identical input: full decode 0.95x, scoring 0.84x, Comm-B 0.85x, CRC and
+  bits faster. CPR airborne 0.94x and surface 0.99x; relative 1.03x (GAP-017).
+- Owed: the first aarch64 run (the CPR and cast expectations).

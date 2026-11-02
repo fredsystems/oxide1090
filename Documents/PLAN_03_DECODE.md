@@ -2,7 +2,8 @@
 
 ## Status
 
-`Pending merge` (branch `task-03/decode`). Depends on: 01, 02 (02.1 and 02.2 only; see Execution Model).
+`Complete` (2026-11-02). Branch `task-03/decode`, merged into local `main` by fast-forward.
+Depends on: 01, 02 (02.1 and 02.2 only; see Execution Model).
 
 ## Goal
 

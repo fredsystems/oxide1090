@@ -131,7 +131,7 @@ a maintainer decision recorded here first.
 | --- | ------------------------------------ | ---------------------------------- | ------------- | ------------ |
 | 01  | Foundation                           | `PLAN_01_FOUNDATION.md`            | Complete      | none         |
 | 02  | Command-line parity                  | `PLAN_02_CLI.md`                   | Complete      | 01           |
-| 03  | Decoding core                        | `PLAN_03_DECODE.md`                | Pending merge | 01, 02       |
+| 03  | Decoding core                        | `PLAN_03_DECODE.md`                | Complete      | 01, 02       |
 | 04  | Signal path (ifile)                  | `PLAN_04_SIGNAL.md`                | Stub          | 02, 03       |
 | 05  | Event loop and stream protocols      | `PLAN_05_NET.md`                   | Stub          | 02, 03       |
 | 06  | Tracking and aircraft database       | `PLAN_06_TRACK.md`                 | Stub          | 03, 05       |
@@ -177,4 +177,4 @@ Allocated a task number only when scheduled. Listing here implies no order.
 | ---- | ---------- | ---------- | --------------------------------------------------------------------------------------- |
 | 01   | 2026-10-31 | 2026-10-31 | 15 subtasks; merged locally into `main` (no remote yet, CI not yet run on GitHub)       |
 | 02   | 2026-10-31 | 2026-11-01 | 02.1-02.14, cleanups 02.16-02.17; merged locally into `main`; networked CI passed later |
-| 03   | 2026-10-31 |            |                                                                                         |
+| 03   | 2026-10-31 | 2026-11-02 | 03.1-03.22; merged locally into `main`; CPR relative 1.03x C accepted (GAP-017)         |

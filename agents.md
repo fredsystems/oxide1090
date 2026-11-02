@@ -328,18 +328,20 @@ Quick reference for what exists today:
   airborne position decoder. `src/es/**` ports `decodeExtendedSquitter` (DF18 CF, `setIMF`) and
   every ES sub-decoder; `decode_mode_a_message` is `decodeModeAMessage`. `tests/c_decode.rs`
   compares about 1.6 million frames against `decode_dump` byte for byte.
-- **`oxide1090-cpr`** -- depends only on `oxide1090-conv`: the port of readsb's `cpr.c`.
-  `decode_cpr_airborne(even_lat, even_lon, odd_lat, odd_lon, latest: CprParity)` and
+- **`oxide1090-cpr`** -- depends on `oxide1090-conv` and `oxide1090-cparse`: the port of readsb's
+  `cpr.c`. `decode_cpr_airborne(even_lat, even_lon, odd_lat, odd_lon, latest: CprParity)` and
   `decode_cpr_surface(reflat, reflon, ..)` are the global decodes of an even/odd pair;
   `decode_cpr_relative(reflat, reflon, lat, lon, parity, kind: CprKind)` is the local decode of one
   message. Each returns `Result<(f64, f64), CprError>`: C writes its outputs only on success, so
-  `CprError::Retry` (C `-1`) and `CprError::BadData` (C `-2`, global only) carry nothing else, and
-  `as_c` gives the C code. Fields are `u32` (what `ModesMessage` holds) reinterpreted as C's `int`,
-  so a field past 17 bits behaves as in C. The NL function is C's threshold ladder, ported
-  literally (strict `<`, NaN gives 1); pure `f64` with only `floor`, `%` (`fmod`), and `abs`, no
-  fused multiply-add, so results are bit-exact with C (`tests/c_sweep.rs` sends a million inputs
-  through `cpr_sweep`). `(int)` of a non-finite or out-of-range double returns `i32::MIN`, as
-  x86-64 does. No reference-position selection or range checks (tracking, Task 06).
+  `CprError::Retry` (C `-1`) and `CprError::BadData` (C `-2`) carry nothing else, and `as_c`
+  gives the C code. Fields are `u32` (what `ModesMessage` holds) reinterpreted as C's `int`, so a
+  field past 17 bits behaves as in C. The NL function is C's threshold ladder, ported literally
+  (strict `<`, NaN gives 1). `floor` and `(int) floor` use `oxide1090-conv`'s exact inline
+  `floor_f64` / `floor_f64_to_i32`, and the remainder is a crate-private exact `fmod`, so there is
+  no libm call on the baseline x86-64 target and no fused multiply-add. Results are bit-exact with
+  C (`tests/c_sweep.rs` sends a million inputs through `cpr_sweep`). C's `(int)` of a non-finite
+  or out-of-range double follows each architecture through `oxide1090_cparse::c_double_to_i32_trunc`.
+  No reference-position selection or range checks (tracking, Task 06).
 
 ---
 

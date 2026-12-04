@@ -4,10 +4,6 @@
   inputs = {
     precommit.url = "github:FredSystems/pre-commit-checks";
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-    rust-overlay = {
-      url = "github:oxalica/rust-overlay";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # Parity baseline for the differential test harness (01.13+). Pinned to
     # the exact commit this repo is being built against; bumping it is a
     # deliberate PR, never an automerge (see renovate.json).
@@ -22,13 +18,22 @@
       self,
       precommit,
       nixpkgs,
-      rust-overlay,
       readsb-src,
       ...
     }:
     let
       inherit (nixpkgs) lib;
       systems = lib.filter (lib.hasSuffix "-linux") precommit.lib.supportedSystems;
+
+      pkgsFor =
+        system:
+        import nixpkgs {
+          inherit system;
+          overlays = [ precommit.overlays.rust ];
+        };
+
+      # The one Rust toolchain: package build, dev shell and lint hooks.
+      rustToolchainFor = system: (pkgsFor system).rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
 
       # Builds the upstream C readsb reference binary from readsb-src, using
       # its default feature set (no SDR backends -- see PLAN_01_FOUNDATION.md
@@ -139,78 +144,32 @@
     in
     {
       ##########################################################################
-      ## CHECKS — base + rust, merged by hand so the tombi hook can be added
+      ## CHECKS — unified base+rust via mkCheck
       ##########################################################################
       checks = builtins.listToAttrs (
-        map (
-          system:
-          let
-            pkgs = import nixpkgs { inherit system; };
-
-            # git-hooks.nix, reached transitively through the shared precommit
-            # flake. Used to re-run the hook generation with our extra TOML
-            # hook merged in (mkCheck has no extraHooks parameter, so we
-            # reconstruct the merged hook set the same way mkCheck does).
-            gitHooks = precommit.inputs.git-hooks;
-
-            # Binary test fixtures (e.g. TZif files) contain bytes that the
-            # text hooks (mixed-line-ending, trailing-whitespace) would
-            # "fix" and corrupt. harness/config_fields.inc is C source, but
-            # prettier infers the HTML parser from the .inc extension and
-            # reflows its comments and one-per-line entries into prose.
-            extraExcludes = [
-              "^Documents/reference/"
-              "/tests/fixtures/"
-              "^harness/config_fields\\.inc$"
-            ];
-
-            # The shared base + rust modules, exactly as mkCheck would build
-            # them. We merge their hooks/excludes/passthru ourselves so we can
-            # add the tombi hook before handing the result to git-hooks.
-            baseModule = precommit.lib.mkBaseCheck { inherit system extraExcludes; };
-            rustModule = precommit.lib.mkRustCheck {
-              inherit system extraExcludes;
-              enableXtask = true;
-              xtaskType = "pc";
-            };
-
-            # Custom hook: lint every staged TOML file with tombi, failing the
-            # commit on warnings as well as errors.
-            tombiHook = {
-              tombi = {
-                enable = true;
-                name = "tombi (TOML lint)";
-                description = "Lint TOML files with tombi, failing on warnings.";
-                entry = "${pkgs.tombi}/bin/tombi lint --error-on-warnings";
-                files = "\\.toml$";
-                language = "system";
-                pass_filenames = true;
-              };
-            };
-
-            mergedHooks = baseModule.hooks // rustModule.hooks // tombiHook;
-            mergedExcludes = (baseModule.excludes or [ ]) ++ (rustModule.excludes or [ ]) ++ extraExcludes;
-
-            run = gitHooks.lib.${system}.run {
+        map (system: {
+          name = system;
+          value = {
+            pre-commit-check = precommit.lib.mkCheck {
+              inherit system;
               src = ./.;
-              hooks = mergedHooks;
-              excludes = mergedExcludes;
+              check_rust = true;
+              rustToolchain = rustToolchainFor system;
+              enableXtask = true;
+              rust_options.xtaskCheck = "pc";
+              # Binary test fixtures (e.g. TZif files) contain bytes that the
+              # text hooks (mixed-line-ending, trailing-whitespace) would
+              # "fix" and corrupt. harness/config_fields.inc is C source, but
+              # prettier infers the HTML parser from the .inc extension and
+              # reflows its comments and one-per-line entries into prose.
+              extraExcludes = [
+                "^Documents/reference/"
+                "/tests/fixtures/"
+                "^harness/config_fields\\.inc$"
+              ];
             };
-          in
-          {
-            name = system;
-            value = {
-              pre-commit-check = run // {
-                passthru = {
-                  devPackages = (baseModule.passthru.devPackages or [ ]) ++ (rustModule.passthru.devPackages or [ ]);
-                  libPath = (baseModule.passthru.libPath or [ ]) ++ (rustModule.passthru.libPath or [ ]);
-                };
-                shellHook = run.shellHook or "";
-                enabledPackages = run.enabledPackages or [ ];
-              };
-            };
-          }
-        ) systems
+          };
+        }) systems
       );
 
       ##########################################################################
@@ -241,12 +200,12 @@
 
           value =
             let
-              pkgs = import nixpkgs {
-                inherit system;
-                overlays = [ rust-overlay.overlays.default ];
-              };
+              pkgs = pkgsFor system;
 
-              toolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+              # The same toolchain the hooks lint with, so cargo and rustc
+              # cannot drift (E0514, "compiled by an incompatible version of
+              # rustc").
+              toolchain = rustToolchainFor system;
 
               # nixpkgs' cargo-llvm-cov derivation runs its own integration
               # test suite in checkPhase, which spawns `cargo test` against
@@ -315,11 +274,6 @@
 
                   shellHook = ''
                     ${chk.shellHook}
-
-                    # Belt-and-suspenders: force the pinned toolchain back to
-                    # the front of PATH in case chk.shellHook (or anything it
-                    # sources) re-prepends corePkgs' own cargo/clippy.
-                    export PATH="${toolchain}/bin:$PATH"
 
                     export OXIDE1090_READSB_REFERENCE="${readsbReference}/bin/readsb"
                     export OXIDE1090_READSB_HARNESS="${readsbHarness}/bin"

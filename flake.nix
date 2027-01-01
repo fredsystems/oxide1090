@@ -8,7 +8,7 @@
     # the exact commit this repo is being built against; bumping it is a
     # deliberate PR, never an automerge (see renovate.json).
     readsb-src = {
-      url = "github:wiedehopf/readsb/6a8287d7ad275fd3663918c74e6a7c2765b06a7e";
+      url = "github:wiedehopf/readsb/a20dff7f031edd18586d47d5995aeb13865e5b87";
       flake = false;
     };
   };

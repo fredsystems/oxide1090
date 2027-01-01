@@ -297,7 +297,7 @@ fn sdre_airborne_velocity() {
     assert!(mm.accuracy.nac_v_valid);
     assert_eq!(mm.accuracy.nac_v, 1);
     assert!(mm.gs_valid);
-    assert_eq!(mm.gs.v0, bits(0x43ed_57a2));
+    assert_eq!(mm.gs.v0, bits(0x43ed_5791));
     assert_eq!(mm.gs.v2, mm.gs.v0);
     assert_eq!(mm.gs.selected, mm.gs.v0);
     assert!(mm.heading_valid);
@@ -316,7 +316,7 @@ fn sdre_frames_without_asserted_values_decode_to_what_c_decodes() {
 
     // A second airborne velocity: east/north from 8DA1A3CC9909B814F004127F1107.
     let (mm, _) = decode_hex("8DA1A3CC9909B814F004127F1107");
-    assert_eq!(mm.gs.selected, bits(0x43ea_ab2d));
+    assert_eq!(mm.gs.selected, bits(0x43ea_ab1b));
     assert_eq!(mm.heading, bits(0x428a_92d5));
     assert_eq!(mm.geom_delta, 425);
 
@@ -546,7 +546,7 @@ fn airborne_velocity_subtypes() {
                 (26, 35, raw),
             ]));
             assert!(mm.gs_valid);
-            let sum = if sub == 1 { 20_000.5_f32 } else { 320_000.5 };
+            let sum = if sub == 1 { 20_000.0_f32 } else { 320_000.0 };
             assert_eq!(mm.gs.selected, sum.sqrt());
             // The exact bits of the track are compared with C in c_decode.rs.
             assert!(

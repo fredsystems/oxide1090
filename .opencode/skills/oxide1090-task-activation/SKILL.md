@@ -29,7 +29,7 @@ Before decomposing anything, read the following, in order:
    must include updating it.
 4. **The C reference source files** the task's stub lists under "C
    Reference Sources", read at the parity commit
-   (`6a8287d7ad275fd3663918c74e6a7c2765b06a7e`, built by the flake's
+   (`a20dff7f031edd18586d47d5995aeb13865e5b87`, built by the flake's
    `readsb-reference` package). Do not decompose a port from memory of what
    a function does -- read it. This is the same rule `agents.md`'s "When to
    Stop" section states for implementation; it applies equally at

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Derived from readsb's `readsb.c` (`parse_opt`) at the parity commit
-// 6a8287d7ad275fd3663918c74e6a7c2765b06a7e. The notices of the original follow.
+// a20dff7f031edd18586d47d5995aeb13865e5b87. The notices of the original follow.
 //
 //
 // Part of readsb, a Mode-S/ADSB/TIS message decoder.
@@ -61,8 +61,10 @@
 //! `--uuid` and `--uuid-file` (`readsb.c:2137-2156`): the receiver UUID, a 48-byte buffer that readsb
 //! reads as a C string.
 //!
-//! `--uuid` copies the argument with `strncpy`, so it is cut at 48 bytes, the rest of the buffer
-//! is zeroed, and byte 47 is then forced to NUL: 47 usable bytes at most.
+//! `--uuid` copies the argument with `snprintf`, so it is cut at 47 bytes and the NUL goes right
+//! after the copied bytes; the rest of the buffer keeps whatever an earlier value left there, and
+//! byte 47 is then forced to NUL: 47 usable bytes at most. (Before readsb `a20dff7` the copy was
+//! `strncpy`, which zeroed the rest of the buffer instead of leaving the earlier tail.)
 //!
 //! `--uuid-file` opens the file and does exactly one `read` of up to 48 bytes straight into the
 //! buffer, so a short file replaces only the first bytes and leaves the tail of an earlier value
@@ -97,11 +99,16 @@ pub(super) fn parse(
     true
 }
 
-/// `strncpy(Modes.uuid, arg, 48)` then `Modes.uuid[47] = '\0'`.
+/// `snprintf(Modes.uuid, 48, "%s", arg)` then `Modes.uuid[47] = '\0'`.
 fn set_uuid(arg: &[u8], uuid: &mut [u8; UUID_SIZE]) {
-    uuid.fill(0);
-    for (slot, byte) in uuid.iter_mut().zip(arg) {
+    // snprintf copies at most 47 bytes of `arg`, writes its NUL right after
+    // them, and leaves the rest of the buffer as it was.
+    let copied = arg.len().min(UUID_SIZE - 1);
+    for (slot, byte) in uuid.iter_mut().zip(arg).take(copied) {
         *slot = *byte;
+    }
+    if let Some(slot) = uuid.get_mut(copied) {
+        *slot = 0;
     }
     terminate(uuid);
 }
@@ -184,11 +191,17 @@ mod tests {
     }
 
     #[test]
-    fn uuid_is_cut_at_47_bytes_and_zero_padded() {
+    fn uuid_is_cut_at_47_bytes_and_leaves_the_earlier_tail() {
         let mut uuid = [b'x'; UUID_SIZE];
         set_uuid(b"abc", &mut uuid);
         assert_eq!(text(&uuid), b"abc");
-        assert!(uuid.iter().skip(3).all(|byte| *byte == 0));
+        // snprintf's NUL, then the earlier bytes, then the forced byte 47.
+        assert_eq!(uuid.get(3), Some(&0));
+        assert!(
+            uuid.get(4..47)
+                .is_some_and(|tail| tail.iter().all(|byte| *byte == b'x'))
+        );
+        assert_eq!(uuid.last(), Some(&0));
         set_uuid(&[b'z'; 60], &mut uuid);
         assert_eq!(text(&uuid).len(), 47);
         assert_eq!(uuid.last(), Some(&0));

@@ -449,8 +449,11 @@ fn relative_retry_vectors() {
         decode_cpr_relative(300.0, 0.0, 0, 0, CprParity::Even, CprKind::Airborne),
         Err(CprError::Retry)
     );
-    // The longitude check also fails across the antimeridian: the position at
-    // 180.2 wraps to -179.8, 359 degrees from a reference at 179.
+    // A position across the antimeridian is accepted: the check runs on the
+    // unwrapped longitude (180.2, within half a cell of a reference at 179),
+    // and only then is the result renormalized to -179.79... (Before readsb
+    // `a20dff7` the wrap came first, so the check saw -179.8 against 179 --
+    // 359 degrees apart -- and rejected it.)
     assert_eq!(
         decode_cpr_relative(
             0.0,
@@ -460,7 +463,7 @@ fn relative_retry_vectors() {
             CprParity::Even,
             CprKind::Airborne
         ),
-        Err(CprError::Retry)
+        Ok((-2.795_654_296_875, -179.792_190_810_381_36))
     );
     // The same position seen from -179 is accepted (-179.79...).
     let (lat, lon) = decode_cpr_relative(
@@ -493,8 +496,9 @@ fn non_finite_references_behave_as_c() {
     )
     .expect("C returns 0");
     assert_eq!(lat.to_bits(), (-2.795_654_296_875_f64).to_bits());
+    // The renormalization brings C's -13_103_290_052.334_562 into range.
     #[cfg(target_arch = "x86_64")]
-    assert_eq!(lon.to_bits(), (-13_103_290_052.334_562_f64).to_bits());
+    assert_eq!(lon.to_bits(), 27.665_437_698_364_258_f64.to_bits());
     #[cfg(target_arch = "aarch64")]
     assert_eq!(lon.to_bits(), 3.258_656_647_245_762_5_f64.to_bits());
     // NaN or infinite latitude is out of range on x86-64, where the latitude

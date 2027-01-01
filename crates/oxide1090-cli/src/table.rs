@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Derived from readsb's `help.h` at the parity commit
-// 6a8287d7ad275fd3663918c74e6a7c2765b06a7e. The notices of the original follow.
+// a20dff7f031edd18586d47d5995aeb13865e5b87. The notices of the original follow.
 //
 // Part of readsb, a Mode-S/ADSB/TIS message decoder.
 //
@@ -461,6 +461,12 @@ pub static READSB_OPTIONS: &[OptionRow] = &[
         OptionKey::AcHashBits,
         Some("<n>"),
         "Main hash map size: 2^n entries (default: AIRCRAFT_HASH_BITS)",
+    ),
+    option(
+        "max-aircraft",
+        OptionKey::MaxAircraft,
+        Some("<n>"),
+        "Stop creating aircraft for new addresses while this many are tracked (default: 100000, no limit with --net-ingest; 0: no limit)",
     ),
     option(
         "write-json-globe-index",
@@ -1032,28 +1038,28 @@ mod tests {
 
     #[test]
     fn row_counts_match_the_reference_tables() {
-        assert_eq!(READSB_OPTIONS.len(), 136);
+        assert_eq!(READSB_OPTIONS.len(), 137);
         assert_eq!(VIEWADSB_OPTIONS.len(), 19);
-        assert_eq!(named(READSB_OPTIONS).len(), 129);
+        assert_eq!(named(READSB_OPTIONS).len(), 130);
         assert_eq!(named(VIEWADSB_OPTIONS).len(), 16);
     }
 
     #[test]
-    fn readsb_has_128_distinct_names_and_viewadsb_16() {
+    fn readsb_has_129_distinct_names_and_viewadsb_16() {
         let distinct = |rows: &[OptionRow]| {
             let mut names: Vec<_> = rows.iter().filter_map(|row| row.name).collect();
             names.sort_unstable();
             names.dedup();
             names.len()
         };
-        assert_eq!(distinct(READSB_OPTIONS), 128);
+        assert_eq!(distinct(READSB_OPTIONS), 129);
         assert_eq!(distinct(VIEWADSB_OPTIONS), 16);
     }
 
     #[test]
     fn rows_with_an_argument_are_counted_as_in_the_audit() {
         let with_arg = |rows: &[OptionRow]| rows.iter().filter(|row| row.arg.is_some()).count();
-        assert_eq!(with_arg(READSB_OPTIONS), 84);
+        assert_eq!(with_arg(READSB_OPTIONS), 85);
         assert_eq!(with_arg(VIEWADSB_OPTIONS), 10);
     }
 

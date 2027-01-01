@@ -332,8 +332,6 @@ pub struct ModesMessage {
     pub cpr_lat: u32,
     /// Non decoded longitude.
     pub cpr_lon: u32,
-    /// NUCp/NIC value implied by message type.
-    pub cpr_nucp: u32,
 
     /// Air/ground state.
     pub airground: AirGround,

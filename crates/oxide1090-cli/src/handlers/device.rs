@@ -3,7 +3,7 @@
 //
 // Derived from readsb's `readsb.c` (`parse_opt`), `sdr.c` (`sdrHandleOption`), `sdr_beast.c`
 // (`beastHandleOption`), and `sdr_ifile.c` (`ifileHandleOption`) at the parity commit
-// 6a8287d7ad275fd3663918c74e6a7c2765b06a7e. The notices of the originals follow.
+// a20dff7f031edd18586d47d5995aeb13865e5b87. The notices of the originals follow.
 //
 //
 // Part of readsb, a Mode-S/ADSB/TIS message decoder.

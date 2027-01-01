@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Derived from readsb's `readsb.c / track.h` at the parity commit
-// 6a8287d7ad275fd3663918c74e6a7c2765b06a7e. The notices of the original follow.
+// a20dff7f031edd18586d47d5995aeb13865e5b87. The notices of the original follow.
 //
 // Part of readsb, a Mode-S/ADSB/TIS message decoder.
 //
@@ -312,6 +312,11 @@ fn derive_location(config: &mut Config, console: &mut dyn Console) {
     if config.json.json_reliable == -13 {
         config.json.json_reliable = if valid && has_range { 1 } else { 2 };
     }
+    if config.globe.max_aircraft < 0 {
+        // aggregators track the whole world, a single receiver only a few thousand aircraft
+        config.globe.max_aircraft = if config.net.net_ingest { 0 } else { 100_000 };
+    }
+
     config.receiver.user_location_ref =
         valid && has_range && config.receiver.max_range < USER_LOCATION_REF_MAX_RANGE;
 

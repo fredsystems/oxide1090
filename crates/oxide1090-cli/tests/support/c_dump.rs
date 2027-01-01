@@ -250,6 +250,7 @@ fn dump_part_4(d: &mut Dump, config: &Config) {
     d.flag("ping", config.net.ping);
     d.flag("netReceiverIdJson", config.json.net_receiver_id_json);
     d.flag("netIngest", config.net.net_ingest);
+    d.int("maxAircraft", config.globe.max_aircraft);
     d.flag("readProxy", config.debug.read_proxy);
     d.flag("enableClientsJson", config.debug.enable_clients_json);
     d.flag("forward_mlat", config.decode.forward_mlat);

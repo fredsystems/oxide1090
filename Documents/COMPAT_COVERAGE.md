@@ -2,7 +2,7 @@
 
 This document tracks, row by row, how much of the C readsb reference's surface oxide1090 covers:
 every command-line option, every network protocol and port, every file and stream readsb
-writes, and the Mode S / ADS-B decoding core. The parity baseline is readsb commit `6a8287d7ad275fd3663918c74e6a7c2765b06a7e` (v3.16.20).
+writes, and the Mode S / ADS-B decoding core. The parity baseline is readsb commit `a20dff7f031edd18586d47d5995aeb13865e5b87` (v3.16.23).
 Intentional and known differences are in `COMPAT_GAPS.md`. Both documents are kept in sync by the
 `oxide1090-wire-compat-docs` skill.
 

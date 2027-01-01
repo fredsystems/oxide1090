@@ -70,7 +70,7 @@ mod tests {
     use super::addr_hash;
 
     /// Known answers captured from the C reference's `addrHash` (readsb
-    /// 6a8287d, audit 03b `kat.txt`): each address with the hash for bits 8
+    /// a20dff7, audit 03b `kat.txt`): each address with the hash for bits 8
     /// through 20.
     const KNOWN_ANSWERS: [(u32, [u32; 13]); 8] = [
         (

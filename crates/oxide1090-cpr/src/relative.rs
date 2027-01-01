@@ -115,16 +115,21 @@ pub fn decode_cpr_relative(
         floor_f64(reflon / air_dlon)
             + floor_f64(0.5 + mod_double(reflon, air_dlon) / air_dlon - fractional_lon),
     );
-    let mut rlon = air_dlon * (f64::from(m) + fractional_lon);
-    if rlon > 180.0 {
-        rlon -= 360.0;
-    }
+    let rlon = air_dlon * (f64::from(m) + fractional_lon);
 
     // Check to see that answer is reasonable - ie no more than 1/2 cell away
+    // (before wrapping, so a position across the antimeridian is not rejected)
     if (rlon - reflon).abs() > (air_dlon / 2.0) {
         // Time to give up - Longitude error
         return Err(CprError::Retry);
     }
+
+    // Renormalize to -180 .. +180
+    #[expect(
+        clippy::suboptimal_flops,
+        reason = "`mul_add` rounds the multiply and the subtraction once between them, where C multiplies and then subtracts with a rounding each; the result must match C bit for bit"
+    )]
+    let rlon = rlon - floor_f64((rlon + 180.0) / 360.0) * 360.0;
 
     Ok((rlat, rlon))
 }

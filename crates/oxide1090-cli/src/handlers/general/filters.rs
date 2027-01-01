@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Derived from readsb's `readsb.c` (`parse_opt`, `parseLongs`) at the parity commit
-// 6a8287d7ad275fd3663918c74e6a7c2765b06a7e. The notices of the original follow.
+// a20dff7f031edd18586d47d5995aeb13865e5b87. The notices of the original follow.
 //
 // Part of readsb, a Mode-S/ADSB/TIS message decoder.
 //
@@ -187,8 +187,10 @@ fn filter_df(arg: &[u8], config: &mut Config, getopt: &mut Getopt, console: &mut
 /// The bitset `parseLongs` and the loop after it build: `1 << dfs[i]` for each accepted token.
 ///
 /// A token is accepted when `strtoll` consumes at least one character (`x` is skipped, `11abc` is
-/// 11); at most [`DFS_SIZE`] are taken. `1 << dfs[i]` is an `int` shift: for a count below 0 or above
-/// 31 C leaves the result undefined, and both supported targets shift by the count modulo 32.
+/// 11); at most [`DFS_SIZE`] are taken. A DF is a 5 bit field, so only a value in `0..32`
+/// contributes a bit; every other accepted token is counted but sets nothing. (Before readsb
+/// `a20dff7` the shift was the `int` `1 << dfs[i]`, which C leaves undefined for a count below 0
+/// or above 31, and both supported targets shifted by the count modulo 32.)
 fn filter_bitset(arg: &[u8]) -> u32 {
     let mut bitset = 0_u32;
     let mut accepted = 0_usize;
@@ -202,7 +204,9 @@ fn filter_bitset(arg: &[u8]) -> u32 {
         let parsed = strtoll(token, 10);
         if parsed.consumed != 0 {
             accepted += 1;
-            bitset |= 1_u32.wrapping_shl(low_u32(parsed.value));
+            if (0..32).contains(&parsed.value) {
+                bitset |= 1_u32.wrapping_shl(low_u32(parsed.value));
+            }
         }
     }
     bitset

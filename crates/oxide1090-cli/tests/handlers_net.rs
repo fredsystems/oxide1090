@@ -691,10 +691,15 @@ fn uuid_is_copied_up_to_47_bytes() {
 }
 
 #[test]
-fn a_repeated_uuid_replaces_the_whole_buffer() {
+fn a_repeated_uuid_keeps_the_tail_of_the_earlier_one() {
+    // snprintf writes "xy" and its NUL, and leaves the rest of the buffer: the
+    // earlier value's bytes from index 3 on are still there. (Before readsb
+    // `a20dff7` the copy was strncpy, which zeroed the whole tail.)
     let config = parsed_quietly(&["--uuid=abcdefgh", "--uuid=xy"]);
     assert_eq!(uuid_text(&config), "xy");
-    assert!(config.net.uuid.iter().skip(2).all(|byte| *byte == 0));
+    assert_eq!(config.net.uuid.get(2), Some(&0));
+    assert_eq!(config.net.uuid.get(3..8), Some(b"defgh".as_slice()));
+    assert!(config.net.uuid.iter().skip(8).all(|byte| *byte == 0));
 }
 
 /// A scratch directory holding the `--uuid-file` inputs.

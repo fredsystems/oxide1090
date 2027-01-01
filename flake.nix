@@ -8,7 +8,7 @@
     # the exact commit this repo is being built against; bumping it is a
     # deliberate PR, never an automerge (see renovate.json).
     readsb-src = {
-      url = "github:wiedehopf/readsb/6a8287d7ad275fd3663918c74e6a7c2765b06a7e";
+      url = "github:wiedehopf/readsb/a20dff7f031edd18586d47d5995aeb13865e5b87";
       flake = false;
     };
   };
@@ -43,7 +43,7 @@
         pkgs:
         pkgs.stdenv.mkDerivation {
           pname = "readsb-reference";
-          version = "3.16.20-6a8287d";
+          version = "3.16.23-a20dff7";
           src = readsb-src;
 
           nativeBuildInputs = [ pkgs.pkg-config ];
@@ -59,12 +59,12 @@
           # on the command line with the exact string the parity commit
           # carries. Two things make this fiddly:
           #
-          # 1. The value contains spaces ("wiedehopf git: 6a8287d"), so it
+          # 1. The value contains spaces ("wiedehopf git: a20dff7"), so it
           #    cannot go through the plain `makeFlags` attribute: when
           #    nixpkgs' genericBuild sees an env var that isn't already a
           #    bash array, concatTo() falls back to unquoted expansion, and
           #    bash's default word-splitting would chop "git:" and
-          #    "6a8287d" into separate make targets ("No rule to make
+          #    "a20dff7" into separate make targets ("No rule to make
           #    target 'wiedehopf'"). Building makeFlagsArray by hand in
           #    preBuild keeps each flag one exact argv word (confirmed
           #    against nixpkgs' setup.sh concatTo()).
@@ -82,7 +82,7 @@
           #    Makefile's own convention exactly.
           preBuild = ''
             makeFlagsArray+=(
-              'READSB_VERSION="3.16.20 wiedehopf git: 6a8287d"'
+              'READSB_VERSION="3.16.23 wiedehopf git: a20dff7"'
               "OPTIMIZE=-g"
               "DISABLE_INTERACTIVE=no"
             )
@@ -119,7 +119,7 @@
         pkgs:
         pkgs.stdenv.mkDerivation {
           pname = "readsb-harness";
-          version = "3.16.20-6a8287d";
+          version = "3.16.23-a20dff7";
           src = ./harness;
 
           nativeBuildInputs = [ pkgs.pkg-config ];

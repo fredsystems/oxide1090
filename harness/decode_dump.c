@@ -31,7 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-_Static_assert(sizeof(struct modesMessage) == 600,
+_Static_assert(sizeof(struct modesMessage) == 592,
                "struct modesMessage changed: update decode_dump.c, commb_dump.c, and the Rust ModesMessage");
 
 // libreadsb.a lacks readsb.o, which defines the global state.
@@ -126,7 +126,7 @@ static void dump_message(const struct modesMessage *mm) {
     F(ias) F(tas) F(mach) F(baro_rate) F(geom_rate)
     dump_cstr("callsign", mm->callsign, 8);
     F(squawkHex) F(squawkDec) F(category) F(emergency)
-    F(cpr_type) F(cpr_lat) F(cpr_lon) F(cpr_nucp) F(airground)
+    F(cpr_type) F(cpr_lat) F(cpr_lon) F(airground)
     F(decoded_lat) F(decoded_lon) F(decoded_nic) F(decoded_rc)
     F(distance_traveled) F(receiver_distance) F(calculated_track)
     F(wind_speed) F(wind_direction) F(oat) F(static_pressure) F(turbulence) F(humidity) F(met_source)

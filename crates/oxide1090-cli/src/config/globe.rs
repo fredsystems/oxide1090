@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Derived from readsb's `readsb.c` (`configSetDefaults`) and `readsb.h`
-// (`struct _Modes`) at the parity commit 6a8287d7ad275fd3663918c74e6a7c2765b06a7e.
+// (`struct _Modes`) at the parity commit a20dff7f031edd18586d47d5995aeb13865e5b87.
 // The notices of the original follow.
 //
 // Part of readsb, a Mode-S/ADSB/TIS message decoder.
@@ -74,6 +74,10 @@ pub struct GlobeConfig {
     pub ac_hash_bits: i32,
     /// Aircraft hash bucket count, `1 << ac_hash_bits`.
     pub ac_buckets: i32,
+    /// How many tracked aircraft stop new addresses from being created
+    /// (`--max-aircraft`; 0 is no limit). Negative until `config_after_parse`
+    /// resolves it from `net_ingest`.
+    pub max_aircraft: i32,
     /// Directory to write traces to (`--write-globe-history`).
     pub globe_history_dir: Option<Vec<u8>>,
     /// Directory to write full traces to instead of the JSON directory.
@@ -120,6 +124,8 @@ impl GlobeConfig {
             state_chunk_size_read: 12 * 1024 * 1024,
             ac_hash_bits: 14,
             ac_buckets: 16_384,
+            // "set after option parsing": config_after_parse resolves it.
+            max_aircraft: -1,
             globe_history_dir: None,
             full_trace_dir: None,
             state_parent_dir: None,

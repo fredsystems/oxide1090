@@ -210,11 +210,11 @@ mod tests {
     #[test]
     fn log_timestamps_replaces_the_prefix_and_leaves_other_lines() {
         let stderr = b"invoked by: x\n[2026-10-31 17:47:31.205 MDT] readsb starting up.\n\
-readsb version: 3.16.20 wiedehopf git: 6a8287d\n";
+readsb version: 3.16.23 wiedehopf git: a20dff7\n";
         assert_eq!(
             normalised_stderr(&LogTimestamps, stderr),
             b"invoked by: x\n[<timestamp>] readsb starting up.\n\
-readsb version: 3.16.20 wiedehopf git: 6a8287d\n"
+readsb version: 3.16.23 wiedehopf git: a20dff7\n"
                 .to_vec()
         );
     }
@@ -275,7 +275,7 @@ readsb version: 3.16.20 wiedehopf git: 6a8287d\n"
     #[test]
     fn version_line_replaces_the_remainder_in_stdout_and_stderr() {
         let mut capture = capture_with(
-            b"readsb version: 3.16.20 wiedehopf git: 6a8287d\nother\n",
+            b"readsb version: 3.16.23 wiedehopf git: a20dff7\nother\n",
             b"hello\nreadsb version: oxide1090 0.1.0\n",
         );
         VersionLine.normalise(&mut capture);
@@ -285,7 +285,7 @@ readsb version: 3.16.20 wiedehopf git: 6a8287d\n"
 
     #[test]
     fn version_line_handles_a_final_line_without_a_newline() {
-        let mut capture = capture_with(b"readsb version: 3.16.20", b"");
+        let mut capture = capture_with(b"readsb version: 3.16.23", b"");
         VersionLine.normalise(&mut capture);
         assert_eq!(capture.stdout, b"readsb version: <version>");
     }
@@ -294,11 +294,11 @@ readsb version: 3.16.20 wiedehopf git: 6a8287d\n"
     fn version_line_only_matches_at_the_start_of_a_line() {
         let samples: &[&[u8]] = &[
             b"",
-            b"  readsb version: 3.16.20\n",
-            b"the readsb version: 3.16.20\n",
-            b"readsb version:3.16.20\n",
+            b"  readsb version: 3.16.23\n",
+            b"the readsb version: 3.16.23\n",
+            b"readsb version:3.16.23\n",
             b"readsb version:\n",
-            b"Readsb version: 3.16.20\n",
+            b"Readsb version: 3.16.23\n",
         ];
         for sample in samples {
             let mut capture = capture_with(sample, sample);
@@ -311,7 +311,7 @@ readsb version: 3.16.20 wiedehopf git: 6a8287d\n"
     #[test]
     fn both_normalisers_make_two_differing_runs_compare_identical() {
         let a = capture_with(
-            b"readsb version: 3.16.20 wiedehopf git: 6a8287d\n",
+            b"readsb version: 3.16.23 wiedehopf git: a20dff7\n",
             b"[2026-10-31 17:47:31.205 MDT] readsb starting up.\n",
         );
         let b = capture_with(

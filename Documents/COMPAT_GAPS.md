@@ -1,7 +1,7 @@
 # COMPAT_GAPS.md — Compatibility Gaps
 
 This document lists every intentional or known difference between oxide1090 and the C readsb
-reference (parity commit `6a8287d7ad275fd3663918c74e6a7c2765b06a7e`), and every place where oxide1090
+reference (parity commit `a20dff7f031edd18586d47d5995aeb13865e5b87`), and every place where oxide1090
 reproduces behaviour C leaves undefined. Coverage of the option, protocol, and output surface is in
 `COMPAT_COVERAGE.md`. Both documents are kept in sync by the `oxide1090-wire-compat-docs` skill.
 
@@ -14,7 +14,7 @@ note), and the status.
 
 ### GAP-001 — Version string
 
-- **Behaviour:** C prints `readsb version: 3.16.20 wiedehopf git: 6a8287d` for `--version`, `-V`, and in the `readsb starting up.` block. oxide1090 prints `readsb version: <CARGO_PKG_VERSION> oxide1090`, for example `readsb version: 0.1.0 oxide1090`. The `readsb version:` prefix and the line shape are identical.
+- **Behaviour:** C prints `readsb version: 3.16.23 wiedehopf git: a20dff7` for `--version`, `-V`, and in the `readsb starting up.` block. oxide1090 prints `readsb version: <CARGO_PKG_VERSION> oxide1090`, for example `readsb version: 0.1.0 oxide1090`. The `readsb version:` prefix and the line shape are identical.
 - **Why:** oxide1090 has its own version, and reporting readsb's would misstate what is running. The string is reproducible, with no git hash.
 - **Owning task:** permanent
 - **Evidence:** `difftest_cli::help::version_matches_over_the_argv0_matrix` and every other difftest compare after the `VersionLine` normaliser, which replaces the rest of the line.

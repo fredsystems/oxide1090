@@ -153,11 +153,11 @@ fn defaults_match_config_dump_for_viewadsb() -> Result<(), String> {
 }
 
 #[test]
-fn the_dump_has_the_241_lines_of_the_reference() {
+fn the_dump_has_the_242_lines_of_the_reference() {
     let limits = HostLimits::detect();
     let config = Config::defaults(Personality::Readsb, &limits, &mut BufferConsole::default());
     let rendered = render_c_dump(&config);
-    assert_eq!(String::from_utf8_lossy(&rendered).lines().count(), 241);
+    assert_eq!(String::from_utf8_lossy(&rendered).lines().count(), 242);
 }
 
 #[test]

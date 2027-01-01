@@ -98,7 +98,7 @@ fn handle(key: OptionKey, arg: &str) -> HandlerResult {
 #[test]
 fn every_general_group_key_is_handled_except_device_type() {
     let keys = general_group_keys();
-    assert_eq!(keys.len(), 67, "the General group has 67 rows");
+    assert_eq!(keys.len(), 68, "the General group has 68 rows");
     for key in keys {
         let result = handle(key, "100");
         if key == OptionKey::DeviceType {
@@ -467,16 +467,22 @@ fn filter_df_builds_a_bitset_and_truncates_its_argv_element() {
 }
 
 #[test]
-fn filter_df_shifts_modulo_32_and_skips_bad_tokens() {
+fn filter_df_ignores_values_outside_a_df_and_skips_bad_tokens() {
+    // A DF is a 5 bit field, so only 0..32 sets a bit; every other accepted
+    // token is still counted against the 32-token limit but sets nothing.
+    // (Before readsb `a20dff7` the shift was C's undefined `1 << dfs[i]`, which
+    // both supported targets took modulo 32, so 32 set bit 0 and -1 set bit 31.)
     let bitset = |arg: &str| parse(&["--filter-DF", arg]).config.decode.filter_df_bitset;
-    assert_eq!(bitset("32,33,-1"), 0x8000_0003);
-    assert_eq!(bitset("33"), 2);
-    assert_eq!(bitset("-1"), 0x8000_0000);
+    assert_eq!(bitset("32,33,-1"), 0);
+    assert_eq!(bitset("33"), 0);
+    assert_eq!(bitset("-1"), 0);
+    assert_eq!(bitset("0,31"), 1 << 0 | 1 << 31);
     assert_eq!(bitset("x"), 0);
     assert_eq!(bitset("11abc, 17"), 1 << 11 | 1 << 17);
     assert_eq!(bitset("0x11"), 1);
     assert_eq!(bitset(",,,"), 0);
-    assert_eq!(bitset("4294967296"), 1);
+    // 2^32 used to shift by its low 32 bits, which are zero, and set bit 0.
+    assert_eq!(bitset("4294967296"), 0);
 
     let run = parse(&["--filter-DF="]);
     assert_eq!(run.config.decode.filter_df, 1);

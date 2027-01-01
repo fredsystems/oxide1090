@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Derived from readsb's `readsb.c` (`configSetDefaults`, `configAfterParse`) at the
-// parity commit 6a8287d7ad275fd3663918c74e6a7c2765b06a7e. The notices of the
+// parity commit a20dff7f031edd18586d47d5995aeb13865e5b87. The notices of the
 // original follow.
 //
 // Part of readsb, a Mode-S/ADSB/TIS message decoder.

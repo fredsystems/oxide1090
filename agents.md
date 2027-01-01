@@ -47,7 +47,7 @@ argv[0] personality), same network protocols, same files on disk, and the same
 persistent-state format, so a host can switch between C readsb and oxide1090 in either
 direction without losing data. The binary is named `oxide1090` so it can be installed
 alongside C readsb. The parity baseline is readsb commit
-`6a8287d7ad275fd3663918c74e6a7c2765b06a7e` (v3.16.20); every task targets that commit, and the
+`a20dff7f031edd18586d47d5995aeb13865e5b87` (v3.16.23); every task targets that commit, and the
 C reference, built by the flake, is the oracle for all differential tests. Full rationale and
 the durable decisions behind these constraints live in `Documents/MASTER_PLAN.md`, which every
 agent must read before executing a task.

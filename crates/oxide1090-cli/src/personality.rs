@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Derived from readsb's `readsb.c / readsb.h` at the parity commit
-// 6a8287d7ad275fd3663918c74e6a7c2765b06a7e. The notices of the original follow.
+// a20dff7f031edd18586d47d5995aeb13865e5b87. The notices of the original follow.
 //
 // Part of readsb, a Mode-S/ADSB/TIS message decoder.
 //
@@ -202,7 +202,7 @@ mod tests {
 
     #[test]
     fn options_returns_the_table_of_each_personality() {
-        assert_eq!(Personality::Readsb.options().len(), 136);
+        assert_eq!(Personality::Readsb.options().len(), 137);
         assert_eq!(Personality::Viewadsb.options().len(), 19);
     }
 

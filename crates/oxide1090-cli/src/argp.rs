@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Derived from readsb's `argp.c` (`argp_parse`) at the parity commit
-// 6a8287d7ad275fd3663918c74e6a7c2765b06a7e. The notice of the original
+// a20dff7f031edd18586d47d5995aeb13865e5b87. The notice of the original
 // follows.
 //
 //   file:        argp.c

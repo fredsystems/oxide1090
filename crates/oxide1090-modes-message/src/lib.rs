@@ -45,8 +45,7 @@
 //!   the C harnesses dump as 0/1, and none of them has a second meaning to
 //!   name.
 //! - Members C never assigns (`track_valid`, `from_mlat`, `from_tisb`,
-//!   `cpr_nucp`, `opstatus.track_angle`) are kept so the struct has every C
-//!   leaf.
+//!   `opstatus.track_angle`) are kept so the struct has every C leaf.
 
 mod c_enum;
 

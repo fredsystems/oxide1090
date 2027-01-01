@@ -237,7 +237,6 @@ fn value_leaves(m: &ModesMessage) -> Vec<(&'static str, bool)> {
         "cpr_type" => CprType = cpr_type;
         "cpr_lat" => u32 = cpr_lat;
         "cpr_lon" => u32 = cpr_lon;
-        "cpr_nucp" => u32 = cpr_nucp;
         "airground" => AirGround = airground;
         "decoded_lat" => f64 = decoded_lat;
         "decoded_lon" => f64 = decoded_lon;
@@ -366,7 +365,7 @@ fn has_every_leaf_of_struct_modes_message() {
         .into_iter()
         .map(|(name, _)| name)
         .collect();
-    assert_eq!(names.len(), 188);
+    assert_eq!(names.len(), 187);
     let harness = harness_leaves().expect("dump_message in decode_dump.c");
     assert_eq!(names, harness);
 }

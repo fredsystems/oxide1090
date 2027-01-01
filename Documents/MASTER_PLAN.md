@@ -28,7 +28,7 @@ a maintainer decision recorded here first.
 
 ### Parity baseline
 
-- Parity target: readsb commit `6a8287d7ad275fd3663918c74e6a7c2765b06a7e` (v3.16.20,
+- Parity target: readsb commit `a20dff7f031edd18586d47d5995aeb13865e5b87` (v3.16.23,
   2026-10-31). Every task targets this commit. Tracking later upstream changes is a separate,
   explicitly planned task, never folded into another one.
 - The C reference is built by the flake (`readsb-reference` package) from that pinned commit

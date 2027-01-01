@@ -41,10 +41,14 @@
 //! and track of the first pair are computed with `float` operations exactly
 //! as C does, down to the narrowing points:
 //!
-//! - `sqrtf((ns_vel * ns_vel) + (ew_vel * ew_vel) + 0.5)` adds `0.5` to an
-//!   `int`, which makes the sum a `double`, and then passes it as the `float`
-//!   argument of `sqrtf`, so the `double` is rounded to `float` first. For the
-//!   supersonic form the sum can exceed 2^24, so that rounding is observable.
+//! - `sqrtf((float) (ns_vel * ns_vel + ew_vel * ew_vel))` sums the two squares
+//!   as `int` and converts that one `int` to `float`. The supersonic form can
+//!   carry the sum past 2^24, but every supersonic component is a multiple of
+//!   4, so the sum of the squares is a multiple of 16 and the conversion is
+//!   exact for every input. (Before readsb `a20dff7` the expression was
+//!   `sqrtf((ns_vel * ns_vel) + (ew_vel * ew_vel) + 0.5)`, where the `+ 0.5`
+//!   made the sum a `double` that was then rounded to `float`; the fudge term
+//!   is gone, and with it the nonzero speed it gave a stationary aircraft.)
 //! - `atan2f(ew_vel, ns_vel) * 180.0f / (float) M_PI` converts the two `int`s
 //!   to `float`, then multiplies and divides in `float`. `atan2f` is the
 //!   platform libm's, the one the C reference links.
@@ -114,13 +118,13 @@ fn decode_ground_speed(mm: &mut ModesMessage, me: Me) {
         let ns_vel = int_from(ns_raw - 1) * if flag::<25>(me) { -1 } else { 1 } * scale;
 
         // Compute velocity and angle from the two speed components
-        let speed = narrow(f64::from((ns_vel * ns_vel) + (ew_vel * ew_vel)) + 0.5).sqrt();
+        let speed = int_to_float((ns_vel * ns_vel) + (ew_vel * ew_vel)).sqrt();
         mm.gs.v0 = speed;
         mm.gs.v2 = speed;
         mm.gs.selected = speed;
         mm.gs_valid = true;
 
-        if mm.gs.selected > 0.0 {
+        if ew_vel != 0 || ns_vel != 0 {
             mm.heading = ground_track(ew_vel, ns_vel);
             mm.heading_type = HeadingType::GroundTrack;
             mm.heading_valid = true;
@@ -191,7 +195,7 @@ mod tests {
     use oxide1090_modes_message::{AddrType, HeadingType, ModesMessage};
 
     use super::{PI_F32, decode_airborne_velocity};
-    use crate::es::convert::narrow;
+    use crate::es::convert::{int_to_float, narrow};
     use crate::es::imf::ImfCheck;
 
     fn decode(me: [u8; 7], check_imf: ImfCheck) -> ModesMessage {
@@ -273,7 +277,7 @@ mod tests {
         assert!(mm.accuracy.nac_v_valid);
         assert_eq!(mm.accuracy.nac_v, 1);
         assert!(mm.gs_valid);
-        assert_eq!(mm.gs.v0.to_bits(), 0x43ed_57a2);
+        assert_eq!(mm.gs.v0.to_bits(), 0x43ed_5791);
         assert_eq!(mm.gs.v2, mm.gs.v0);
         assert_eq!(mm.gs.selected, mm.gs.v0);
         assert!(mm.heading_valid);
@@ -302,7 +306,7 @@ mod tests {
                 ImfCheck::Skip,
             );
             assert_eq!(mm.heading, track, "ew {ew_sign}/{ew}, ns {ns_sign}/{ns}");
-            assert_eq!(mm.gs.selected, narrow(100.5).sqrt());
+            assert_eq!(mm.gs.selected, int_to_float(100).sqrt());
         }
     }
 
@@ -316,12 +320,14 @@ mod tests {
     }
 
     #[test]
-    fn a_stopped_aircraft_has_a_speed_but_no_track() {
+    fn a_stopped_aircraft_has_a_zero_speed_and_no_track() {
         let mm = decode(me_of(1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0), ImfCheck::Skip);
         assert!(mm.gs_valid);
-        assert_eq!(mm.gs.selected, 0.5_f32.sqrt());
-        // sqrtf(0.5) > 0, so the track is computed: atan2f(0, 0) is 0.
-        assert!(mm.heading_valid);
+        assert_eq!(mm.gs.selected, 0.0);
+        // Both components are zero, so the track is left alone. (Before readsb
+        // `a20dff7` the `+ 0.5` fudge made the speed `sqrtf(0.5)`, which is
+        // greater than zero, and the track was computed as `atan2f(0, 0)` = 0.)
+        assert!(!mm.heading_valid);
         assert_eq!(mm.heading, 0.0);
     }
 
@@ -336,20 +342,23 @@ mod tests {
             ImfCheck::Skip,
         );
         assert_eq!(supersonic.heading, subsonic.heading);
-        assert_eq!(subsonic.gs.selected, narrow(50_000.5).sqrt());
-        assert_eq!(supersonic.gs.selected, narrow(800_000.5).sqrt());
+        assert_eq!(subsonic.gs.selected, int_to_float(50_000).sqrt());
+        assert_eq!(supersonic.gs.selected, int_to_float(800_000).sqrt());
     }
 
     #[test]
-    fn a_sum_past_two_to_the_24th_is_rounded_before_the_root() {
-        // Supersonic, both components 4 * 1022 = 4088: the sum is 33_423_488.5,
-        // past 2^24, and the double is rounded to float before sqrtf.
+    fn a_sum_past_two_to_the_24th_converts_exactly() {
+        // Supersonic, both components 4 * 1022 = 4088: the sum is 33_423_488,
+        // past 2^24, so the int-to-float conversion is the observable step.
+        // Every supersonic component is a multiple of 4, so the sum of the two
+        // squares is a multiple of 16 and the conversion is always exact.
         let mm = decode(
             me_of(2, 0, 0, 0, 1023, 0, 1023, 0, 0, 0, 0, 0),
             ImfCheck::Skip,
         );
-        let sum = 33_423_488.5;
-        assert_eq!(mm.gs.selected.to_bits(), narrow(sum).sqrt().to_bits());
+        let sum = 33_423_488;
+        assert_eq!(int_to_float(sum), 33_423_488.0_f32);
+        assert_eq!(mm.gs.selected.to_bits(), int_to_float(sum).sqrt().to_bits());
     }
 
     #[test]

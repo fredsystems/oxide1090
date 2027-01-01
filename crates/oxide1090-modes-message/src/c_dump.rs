@@ -298,7 +298,6 @@ fn positions_and_meteorology(d: &mut Dump<'_>, m: &ModesMessage) {
     d.int("cpr_type", i64::from(m.cpr_type.as_c()));
     d.uint("cpr_lat", u64::from(m.cpr_lat));
     d.uint("cpr_lon", u64::from(m.cpr_lon));
-    d.uint("cpr_nucp", u64::from(m.cpr_nucp));
     d.int("airground", i64::from(m.airground.as_c()));
     d.double("decoded_lat", m.decoded_lat);
     d.double("decoded_lon", m.decoded_lon);

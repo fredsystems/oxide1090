@@ -36,7 +36,7 @@ jobs:
           use-gha-cache: false
 
       - name: Cache cargo build output
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       # --- Enter the flake's `ci` devShell (same behavior as direnv) ---
       - name: Run pre-commit
@@ -72,7 +72,7 @@ jobs:
           use-gha-cache: false
 
       - name: Cache cargo build output
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: cargo xtask check / check-default
         run: |
@@ -104,7 +104,7 @@ jobs:
           use-gha-cache: false
 
       - name: Cache cargo build output
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: cargo xtask test / test-default
         run: |
@@ -136,7 +136,7 @@ jobs:
           use-gha-cache: false
 
       - name: Cache cargo build output
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: cargo xtask deny
         run: |
@@ -167,7 +167,7 @@ jobs:
           use-gha-cache: false
 
       - name: Cache cargo build output
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: cargo xtask bench-compile
         run: |
